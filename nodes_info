@@ -1,0 +1,473 @@
+# =========================
+# FULL END-TO-END CODE (LangGraph) — RECIST (hardcoded) + LLM report writing (Gemini via OpenRouter)
+# ✅ Hardcoded OpenRouter API key (no os.environ)
+# ✅ Uses few-shots from your Excel file to mimic style
+# ✅ Adds "NOTE ON LESION COUNT / NEW LESIONS" with two scenarios:
+#    - A_mismatch_or_selection_change: current=3, last=2, prev=3 (likely selection/mapping issue)
+#    - B_probable_true_new_lesion:     current=3, last=2, prev=2 (likely real new lesion)
+# ✅ Extracts structured JSON from prior reports using LLM (no fallback)
+# =========================
+
+# --- INSTALL (run once in Colab) ---
+# !pip install -U langgraph langchain langchain-core langchain-openai pydantic pandas openpyxl
+
+import json, re
+import pandas as pd
+from typing import TypedDict, List, Optional, Dict, Any
+from pydantic import BaseModel, Field
+from langgraph.graph import StateGraph, END
+from langchain_openai import ChatOpenAI
+
+# =========================
+# 0) HARD-CODE OPENROUTER KEY (Gemini)
+# =========================
+OPENROUTER_API_KEY = "KEY"  # <-- put your OpenRouter key here
+
+# Gemini models on OpenRouter (pick one you have access to)
+MODEL_EXTRACT = "google/gemini-2.0-flash-001"
+MODEL_WRITE   = "google/gemini-2.0-flash-001"
+
+llm_extract_base = ChatOpenAI(
+    model=MODEL_EXTRACT,
+    temperature=0,
+    api_key=OPENROUTER_API_KEY,
+    base_url="https://openrouter.ai/api/v1",
+    default_headers={"HTTP-Referer": "http://localhost", "X-Title": "RECIST-LangGraph"},
+)
+
+llm_write = ChatOpenAI(
+    model=MODEL_WRITE,
+    temperature=0.2,
+    api_key=OPENROUTER_API_KEY,
+    base_url="https://openrouter.ai/api/v1",
+    default_headers={"HTTP-Referer": "http://localhost", "X-Title": "RECIST-LangGraph"},
+)
+
+# Quick auth test
+print("LLM test:", llm_write.invoke("Reply only with: ok").content)
+
+# =========================
+# 1) STATE
+# =========================
+class State(TypedDict, total=False):
+    patient_id: str
+    locale: str
+    reports_history: List[Dict[str, Any]]      # last 2: {accession, scan_date, report_text}
+    current: Dict[str, Any]                    # {accession, scan_date, series_name, findings:[{diameter_mm}], flags:{...}}
+    baseline_accession: Optional[str]
+    excel_path: Optional[str]
+
+    extracted_history: List[Dict[str, Any]]
+    timeline: Dict[str, Any]
+    discrepancy: Dict[str, Any]
+    missing: List[Dict[str, str]]
+    recist_result: Dict[str, Any]
+    final_report: str
+
+# =========================
+# 2) Structured extraction schema
+# =========================
+class ExtractedReport(BaseModel):
+    accession: str
+    scan_date: Optional[str] = None
+    targets: List[Dict[str, Any]] = Field(default_factory=list)
+    flags: Dict[str, Optional[bool]] = Field(default_factory=lambda: {
+        "new_lesions_present": None,
+        "unequivocal_non_target_progression": None
+    })
+    conclusion_hint: Optional[str] = None
+    evidence: List[Dict[str, Any]] = Field(default_factory=list)
+
+llm_extract = llm_extract_base.with_structured_output(ExtractedReport)
+
+# =========================
+# 3) Excel few-shots (style inspiration)
+# =========================
+def parse_lesions_cell(cell) -> List[float]:
+    if cell is None or (isinstance(cell, float) and pd.isna(cell)):
+        return []
+    s = str(cell).strip()
+    if not s:
+        return []
+    nums = re.findall(r"(\d+(?:\.\d+)?)", s)
+    return [float(x) for x in nums]
+
+def build_fewshots_from_excel(excel_path: str, series_hint: str, target_count: int, k: int = 3) -> str:
+    df = pd.read_excel(excel_path)
+
+    col_series = "Série avec les masques de DICOM SEG"
+    col_lesion = "lesion size in mm"
+    col_text   = "Clinical information data (Pseudo reports)"
+
+    for c in [col_series, col_lesion, col_text]:
+        if c not in df.columns:
+            raise ValueError(f"Excel missing expected column: {c}. Found: {list(df.columns)}")
+
+    df["lesions_list"] = df[col_lesion].apply(parse_lesions_cell)
+    df["lesion_count"] = df["lesions_list"].apply(len)
+
+    series_hint_l = (series_hint or "").lower()
+
+    def score(row):
+        s = 0
+        series_val = str(row[col_series] or "").lower()
+        if series_hint_l and series_hint_l in series_val:
+            s += 5
+        s -= abs(int(row["lesion_count"]) - int(target_count))
+        if isinstance(row[col_text], str) and len(row[col_text].strip()) > 50:
+            s += 1
+        return s
+
+    df["score"] = df.apply(score, axis=1)
+    top = df.sort_values("score", ascending=False).head(k)
+
+    shots = []
+    for _, r in top.iterrows():
+        txt = (r[col_text] or "").strip()
+        if not txt:
+            continue
+        shots.append(
+            f"--- EXAMPLE ---\n"
+            f"SERIES: {r[col_series]}\n"
+            f"LESIONS_MM: {r['lesions_list']}\n"
+            f"PSEUDO_REPORT:\n{txt[:1200]}\n"
+        )
+    return "\n".join(shots)
+
+# =========================
+# 4) Heuristic lesion matching (diameter-only MVP)
+# =========================
+def match_by_diameter(prior: List[float], current: List[float], tol_mm: float = 5.0):
+    prior_remaining = prior[:]
+    matched, unmatched_current = [], []
+    for c in sorted(current):
+        if not prior_remaining:
+            unmatched_current.append(c)
+            continue
+        j = min(range(len(prior_remaining)), key=lambda i: abs(prior_remaining[i] - c))
+        if abs(prior_remaining[j] - c) <= tol_mm:
+            matched.append((prior_remaining[j], c))
+            prior_remaining.pop(j)
+        else:
+            unmatched_current.append(c)
+    return matched, unmatched_current, prior_remaining
+
+# =========================
+# 5) Hardcoded RECIST (MVP)
+# =========================
+def compute_recist_hardcoded(
+    baseline_targets: List[float],
+    history_sods: List[Dict[str, Any]],
+    current_targets: List[float],
+    new_lesions_present: bool,
+    new_lesions_count: int,
+    non_target_prog: bool
+) -> Dict[str, Any]:
+    sod_base = float(sum(baseline_targets)) if baseline_targets else None
+    sod_cur  = float(sum(current_targets)) if current_targets else None
+    sod_nadir = min([x["sod_mm"] for x in history_sods], default=sod_base) if sod_base is not None else None
+
+    def pct(cur, ref):
+        if ref is None or ref <= 0: return None
+        return 100.0 * (cur - ref) / ref
+
+    pct_base  = pct(sod_cur, sod_base)  if sod_cur is not None else None
+    pct_nadir = pct(sod_cur, sod_nadir) if sod_cur is not None else None
+
+    if new_lesions_present:
+        cat, reason = "PD", f"New lesion(s) present (count={new_lesions_count})"
+    elif non_target_prog:
+        cat, reason = "PD", "Unequivocal progression of non-target disease"
+    else:
+        abs_inc = (sod_cur - sod_nadir) if (sod_cur is not None and sod_nadir is not None) else None
+        if pct_nadir is not None and pct_nadir >= 20.0 and abs_inc is not None and abs_inc >= 5.0:
+            cat, reason = "PD", f"SoD increased vs nadir by {pct_nadir:.1f}% (+{abs_inc:.1f} mm)"
+        elif pct_base is not None and pct_base <= -30.0:
+            cat, reason = "PR", f"SoD decreased vs baseline by {abs(pct_base):.1f}%"
+        else:
+            cat, reason = "SD", "Neither PR nor PD criteria met"
+
+    return {
+        "sod_baseline_mm": sod_base,
+        "sod_nadir_mm": sod_nadir,
+        "sod_current_mm": sod_cur,
+        "pct_vs_baseline": pct_base,
+        "pct_vs_nadir": pct_nadir,
+        "recist_category": cat,
+        "recist_reason": reason
+    }
+
+# =========================
+# 6) LLM extraction of prior reports
+# =========================
+def extract_one_report(report: Dict[str, Any]) -> Dict[str, Any]:
+    prompt = f"""
+Extract RECIST-relevant structured data from this radiology report.
+
+Return JSON with:
+- targets: list of lesions (lesion_id_in_text if present like F1/F2, current_mm, prior_mm if present, location_text)
+- flags: new_lesions_present, unequivocal_non_target_progression if explicitly stated
+- conclusion_hint if stated (SD/PD/EE/PE etc.)
+- evidence: short quotes supporting each extracted item
+
+ACCESSION: {report.get("accession")}
+DATE: {report.get("scan_date")}
+REPORT:
+{report.get("report_text")}
+"""
+    out: ExtractedReport = llm_extract.invoke(prompt)
+    return out.model_dump()
+
+# =========================
+# 7) LangGraph nodes
+# =========================
+def node_extract_history(state: State) -> Dict[str, Any]:
+    extracted = [extract_one_report(r) for r in state["reports_history"]]
+    return {"extracted_history": extracted}
+
+def node_merge_timeline(state: State) -> Dict[str, Any]:
+    hist = state["extracted_history"]
+
+    def key(x): return x.get("scan_date") or "9999-99-99"
+    hist_sorted = sorted(hist, key=key)
+
+    baseline = state.get("baseline_accession") or (hist_sorted[0]["accession"] if hist_sorted else None)
+
+    sods = []
+    for h in hist_sorted:
+        diams = [t.get("current_mm") for t in h.get("targets", []) if isinstance(t.get("current_mm"), (int, float))]
+        if diams:
+            sods.append({"accession": h["accession"], "sod_mm": float(sum(diams))})
+
+    return {"timeline": {"baseline_accession": baseline, "history_sods": sods, "history_sorted": hist_sorted}}
+
+def node_detect_new_lesions(state: State) -> Dict[str, Any]:
+    flags = state["current"].get("flags", {})
+    hist_sorted = state["timeline"]["history_sorted"]
+    if not hist_sorted:
+        return {"current": state["current"]}
+
+    last_prior = hist_sorted[-1]
+    prior_diams = [t.get("current_mm") for t in last_prior.get("targets", []) if isinstance(t.get("current_mm"), (int, float))]
+    current_diams = [f.get("diameter_mm") for f in state["current"].get("findings", []) if isinstance(f.get("diameter_mm"), (int, float))]
+
+    _, unmatched_current, _ = match_by_diameter(prior_diams, current_diams, tol_mm=5.0)
+    new_count = len(unmatched_current)
+
+    if flags.get("new_lesions_present") is None:
+        flags["new_lesions_present"] = (new_count > 0)
+    flags["new_lesions_count"] = new_count
+
+    state["current"]["flags"] = flags
+    return {"current": state["current"]}
+
+def node_analyze_discrepancy(state: State) -> Dict[str, Any]:
+    hist_sorted = state["timeline"]["history_sorted"]
+
+    def count_targets(h):
+        return len([t for t in h.get("targets", []) if isinstance(t.get("current_mm"), (int, float))])
+
+    prior_last = hist_sorted[-1] if len(hist_sorted) >= 1 else None
+    prior_prev = hist_sorted[-2] if len(hist_sorted) >= 2 else None
+
+    last_count = count_targets(prior_last) if prior_last else None
+    prev_count = count_targets(prior_prev) if prior_prev else None
+    algo_count = len([f for f in state["current"].get("findings", []) if isinstance(f.get("diameter_mm"), (int, float))])
+
+    scenario = "unknown"
+    if last_count is not None and prev_count is not None:
+        if algo_count == prev_count and last_count != algo_count:
+            scenario = "A_mismatch_or_selection_change"   # 3 vs 2 vs 3
+        elif algo_count > last_count and last_count == prev_count:
+            scenario = "B_probable_true_new_lesion"       # 3 vs 2 vs 2
+        else:
+            scenario = "C_inconclusive"
+
+    return {"discrepancy": {
+        "algo_count_current": algo_count,
+        "prior_count_last": last_count,
+        "prior_count_prev": prev_count,
+        "scenario": scenario
+    }}
+
+def node_validate(state: State) -> Dict[str, Any]:
+    missing = []
+    if not state["timeline"].get("baseline_accession"):
+        missing.append({"field": "baseline_accession", "why": "RECIST requires baseline timepoint"})
+
+    flags = state["current"].get("flags", {})
+    if flags.get("new_lesions_present") is None:
+        missing.append({"field": "new_lesions_present", "why": "PD if new lesions"})
+    if flags.get("unequivocal_non_target_progression") is None:
+        missing.append({"field": "unequivocal_non_target_progression", "why": "PD if unequivocal non-target progression"})
+
+    cur_di = [f.get("diameter_mm") for f in state["current"].get("findings", [])]
+    if not cur_di:
+        missing.append({"field": "current_findings", "why": "Need target diameters to compute SoD"})
+
+    return {"missing": missing}
+
+def route_after_validate(state: State) -> str:
+    return "ask_clinician" if state["missing"] else "compute_recist"
+
+def node_ask_clinician(state: State) -> Dict[str, Any]:
+    questions = [{"field": m["field"], "question": f"Please provide: {m['field']} ({m['why']})"} for m in state["missing"]]
+    return {"final_report": json.dumps({"needs_input": questions}, indent=2)}
+
+def node_compute_recist(state: State) -> Dict[str, Any]:
+    baseline_acc = state["timeline"]["baseline_accession"]
+    baseline_obj = next((h for h in state["timeline"]["history_sorted"] if h["accession"] == baseline_acc), None)
+
+    baseline_targets = []
+    if baseline_obj:
+        baseline_targets = [t.get("current_mm") for t in baseline_obj.get("targets", []) if isinstance(t.get("current_mm"), (int, float))]
+
+    current_targets = [f.get("diameter_mm") for f in state["current"].get("findings", []) if isinstance(f.get("diameter_mm"), (int, float))]
+    flags = state["current"]["flags"]
+
+    rec = compute_recist_hardcoded(
+        baseline_targets=baseline_targets,
+        history_sods=state["timeline"]["history_sods"],
+        current_targets=current_targets,
+        new_lesions_present=bool(flags.get("new_lesions_present")),
+        new_lesions_count=int(flags.get("new_lesions_count") or 0),
+        non_target_prog=bool(flags.get("unequivocal_non_target_progression")),
+    )
+    return {"recist_result": rec}
+
+def node_write_report_llm(state: State) -> Dict[str, Any]:
+    rec = state["recist_result"]
+    cur = state["current"]
+    hist_sorted = state["timeline"]["history_sorted"]
+    disc = state.get("discrepancy", {})
+
+    excel_path = state.get("excel_path")
+    series_hint = cur.get("series_name") or cur.get("series") or "torax"
+    algo_count = disc.get("algo_count_current", len(cur.get("findings", [])))
+    fewshots = build_fewshots_from_excel(excel_path, str(series_hint), int(algo_count), k=3) if excel_path else ""
+
+    current_diams = [f.get("diameter_mm") for f in cur.get("findings", []) if isinstance(f.get("diameter_mm"), (int, float))]
+    priors = [{"accession": h.get("accession"), "scan_date": h.get("scan_date")} for h in hist_sorted[-2:]]
+
+    prompt = f"""
+You are a thoracic radiologist writing a structured CT follow-up report in {state.get('locale','en')}.
+IMPORTANT:
+- Do NOT re-decide RECIST category. Use the computed RECIST result provided.
+- Be cautious and non-accusatory when discussing discrepancies between algorithm lesion count and prior reports.
+- Use the examples ONLY for style/structure (do not copy patient-specific content verbatim).
+
+## FEW-SHOT STYLE EXAMPLES (from dataset)
+{fewshots}
+
+## INPUTS (STRUCTURED)
+Patient: {state.get('patient_id')}
+Current accession/date: {cur.get('accession')} / {cur.get('scan_date')}
+Prior exams: {priors}
+
+Current algorithm findings (diameters mm): {current_diams}
+Flags: {cur.get('flags', {})}
+
+Computed RECIST (hardcoded):
+- SoD baseline (mm): {rec.get('sod_baseline_mm')}
+- SoD nadir (mm): {rec.get('sod_nadir_mm')}
+- SoD current (mm): {rec.get('sod_current_mm')}
+- % vs baseline: {rec.get('pct_vs_baseline')}
+- % vs nadir: {rec.get('pct_vs_nadir')}
+- Category: {rec.get('recist_category')}
+- Reason: {rec.get('recist_reason')}
+
+Lesion-count discrepancy analysis:
+- algo_count_current: {disc.get('algo_count_current')}
+- prior_count_last: {disc.get('prior_count_last')}
+- prior_count_prev: {disc.get('prior_count_prev')}
+- scenario: {disc.get('scenario')}
+
+## TASK
+Write a full report with sections:
+CLINICAL INFORMATION / INDICATION
+TECHNIQUE
+COMPARISON
+FINDINGS (include a bullet list of measured lesions with diameters)
+RECIST 1.1 ASSESSMENT (include SoD and % changes)
+CONCLUSION (state RECIST category)
+
+Also add ONE short paragraph titled:
+"NOTE ON LESION COUNT / NEW LESIONS"
+Rules:
+- If scenario == A_mismatch_or_selection_change (e.g., current=3, last=2, prev=3):
+  Explain mismatch could be due to target-lesion selection in reporting, segmentation split/merge, or measurement variability.
+  Say it should be confirmed by radiologist review (do NOT accuse).
+- If scenario == B_probable_true_new_lesion (e.g., current=3, last=2, prev=2):
+  State that a new lesion is suspected by the algorithm compared to prior reports and should be confirmed.
+- Otherwise:
+  State the comparison is inconclusive and recommend verification.
+
+Keep it professional, concise, and in the same style as examples.
+Return ONLY the report text.
+"""
+    text = llm_write.invoke(prompt).content
+    return {"final_report": text}
+
+# =========================
+# 8) Build graph
+# =========================
+g = StateGraph(State)
+g.add_node("extract_history", node_extract_history)
+g.add_node("merge_timeline", node_merge_timeline)
+g.add_node("detect_new_lesions", node_detect_new_lesions)
+g.add_node("analyze_discrepancy", node_analyze_discrepancy)
+g.add_node("validate", node_validate)
+g.add_node("ask_clinician", node_ask_clinician)
+g.add_node("compute_recist", node_compute_recist)
+g.add_node("write_report", node_write_report_llm)
+
+g.set_entry_point("extract_history")
+g.add_edge("extract_history", "merge_timeline")
+g.add_edge("merge_timeline", "detect_new_lesions")
+g.add_edge("detect_new_lesions", "analyze_discrepancy")
+g.add_edge("analyze_discrepancy", "validate")
+g.add_conditional_edges("validate", route_after_validate, {
+    "ask_clinician": "ask_clinician",
+    "compute_recist": "compute_recist",
+})
+g.add_edge("compute_recist", "write_report")
+g.add_edge("write_report", END)
+g.add_edge("ask_clinician", END)
+
+graph = g.compile()
+
+# =========================
+# 9) Example input + run
+# =========================
+fake_input = {
+    "patient_id": "P001",
+    "locale": "fr-FR",
+    "excel_path": "Liste examen UNBOXED finaliseģe v2 (avec mesures).xlsx",  # change if needed
+
+    "reports_history": [
+        {"accession": "PREV_2", "scan_date": "2024-01-01",
+         "report_text": "CLINICAL INFORMATION. NODULE CONTROL.  STUDY TECHNIQUE. Helical CT and HRCT were performed from pulmonary vertices to the upper hemiabdomen. .   REPORT.   Slight signs of paraseptal emphysema in the right apex. -F4 6.5 mm nodular image in RLL, unique, uncharacteristic and stable. There is no evidence of parenchymal condensation. Dilatation of the proximal tracheobronchial tree. Hilia of vascular aspect. Cardiovascular structures without significant pathological alterations. Mediastinal structures of normal morphology. No significant mediastinal, axillary, or supraclavicular adenomegaly are observed. No pleural or pericardial effusion is observed. There are no appreciable alterations of the chest wall or the upper hemiabdomen. .   CONCLUSIONS. Slight signs of paraseptal emphysema in the right apex, unchanged. 6.5 mm nodular image in RLL, unique, uncharacteristic and stable. Dilatation of the proximal tracheobronchial tree. Re-monitoring is suggested in 6 months."},
+        {"accession": "PREV_1", "scan_date": "2024-03-01",
+         "report_text": "CLINICAL INFORMATION. NODULE CONTROL.  STUDY TECHNIQUE. Helical CT and HRCT were performed from pulmonary vertices to the upper hemiabdomen. .   REPORT.   Slight signs of paraseptal emphysema in the right apex. -F4 6.5 mm nodular image in RLL, unique, uncharacteristic and stable. There is no evidence of parenchymal condensation. Dilatation of the proximal tracheobronchial tree. Hilia of vascular aspect. Cardiovascular structures without significant pathological alterations. Mediastinal structures of normal morphology. No significant mediastinal, axillary, or supraclavicular adenomegaly are observed. No pleural or pericardial effusion is observed. There are no appreciable alterations of the chest wall or the upper hemiabdomen. .   CONCLUSIONS. Slight signs of paraseptal emphysema in the right apex, unchanged. 6.5 mm nodular image in RLL, unique, uncharacteristic and stable. Dilatation of the proximal tracheobronchial tree. Re-monitoring is suggested in 6 months."},
+    ],
+
+    "current": {
+        "accession": "CURRENT",
+        "scan_date": "2024-06-01",
+        "series_name": "S2 CEV torax",
+        "findings": [
+            {"finding_id": "F1", "diameter_mm": 2.5},
+            {"finding_id": "F2", "diameter_mm": 7.3},
+            {"finding_id": "F3", "diameter_mm": 7.1},
+        ],
+        "flags": {
+            "new_lesions_present": None,
+            "unequivocal_non_target_progression": False
+        }
+    },
+
+    "baseline_accession": "PREV_2",
+}
+
+out = graph.invoke(fake_input)
+print(out["final_report"])
