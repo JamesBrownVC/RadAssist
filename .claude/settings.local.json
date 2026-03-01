@@ -18,7 +18,11 @@
       "Bash(git stash:*)",
       "Bash(git add:*)",
       "Bash(git commit:*)",
-      "Bash(git push:*)"
+      "Bash(git push:*)",
+      "Bash(python -c \"from huggingface_hub import list_repo_files; files = list_repo_files\\(''cyprien124/radassist'', token=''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''\\); print\\(''\\\\n''.join\\(files\\)\\)\")",
+      "Bash(pip install:*)",
+      "Bash(node --version:*)",
+      "Bash(node test_recist.js:*)"
     ]
   }
 }
