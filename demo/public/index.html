@@ -5,7 +5,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>RadAssist — RECIST 1.1 Clinical AI Demo</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
     <style>
         :root {
             --bg-primary: #0a0e17;
@@ -28,183 +30,622 @@
             --info: #6366f1;
             --info-bg: rgba(99, 102, 241, 0.1);
         }
-        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
         body {
             font-family: 'Inter', -apple-system, sans-serif;
-            background: var(--bg-primary); color: var(--text-primary);
-            min-height: 100vh; overflow-x: hidden;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
         }
 
         /* Ambient bg */
-        .bg-ambient { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
-        .bg-orb { position: absolute; border-radius: 50%; filter: blur(120px); opacity: 0.10; animation: float 20s ease-in-out infinite; }
-        .bg-orb-1 { width: 600px; height: 600px; background: var(--accent); top: -200px; left: -100px; }
-        .bg-orb-2 { width: 500px; height: 500px; background: var(--accent-2); bottom: -150px; right: -100px; animation-delay: -8s; }
-        @keyframes float { 0%,100% { transform: translate(0,0); } 33% { transform: translate(30px,-20px); } 66% { transform: translate(-20px,15px); } }
+        .bg-ambient {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            overflow: hidden;
+            pointer-events: none;
+        }
+
+        .bg-orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(120px);
+            opacity: 0.10;
+            animation: float 20s ease-in-out infinite;
+        }
+
+        .bg-orb-1 {
+            width: 600px;
+            height: 600px;
+            background: var(--accent);
+            top: -200px;
+            left: -100px;
+        }
+
+        .bg-orb-2 {
+            width: 500px;
+            height: 500px;
+            background: var(--accent-2);
+            bottom: -150px;
+            right: -100px;
+            animation-delay: -8s;
+        }
+
+        @keyframes float {
+
+            0%,
+            100% {
+                transform: translate(0, 0);
+            }
+
+            33% {
+                transform: translate(30px, -20px);
+            }
+
+            66% {
+                transform: translate(-20px, 15px);
+            }
+        }
+
         .bg-grid {
-            position: fixed; inset: 0; z-index: 0; pointer-events: none;
-            background-image: linear-gradient(rgba(255,255,255,0.012) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.012) 1px, transparent 1px);
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            background-image: linear-gradient(rgba(255, 255, 255, 0.012) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.012) 1px, transparent 1px);
             background-size: 60px 60px;
         }
 
-        .app { position: relative; z-index: 1; }
+        .app {
+            position: relative;
+            z-index: 1;
+        }
 
         /* Header */
         .header {
-            display: flex; align-items: center; justify-content: space-between;
-            padding: 16px 40px; border-bottom: 1px solid var(--border);
-            backdrop-filter: blur(20px); background: rgba(10,14,23,0.85);
-            position: sticky; top: 0; z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 40px;
+            border-bottom: 1px solid var(--border);
+            backdrop-filter: blur(20px);
+            background: rgba(10, 14, 23, 0.85);
+            position: sticky;
+            top: 0;
+            z-index: 100;
         }
-        .header-left { display: flex; align-items: center; gap: 14px; }
-        .logo-icon {
-            width: 34px; height: 34px; background: linear-gradient(135deg, var(--accent), var(--accent-2));
-            border-radius: 9px; display: flex; align-items: center; justify-content: center;
-            font-weight: 800; font-size: 13px; color: white;
-        }
-        .header h1 { font-size: 18px; font-weight: 700; background: linear-gradient(135deg, var(--text-primary), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-        .header-badge { font-size: 10px; padding: 3px 9px; background: var(--accent-glow); border: 1px solid var(--border-active); border-radius: 20px; color: var(--accent); font-weight: 500; }
 
-        .main { padding: 24px 40px; max-width: 1600px; margin: 0 auto; }
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .logo-icon {
+            width: 34px;
+            height: 34px;
+            background: linear-gradient(135deg, var(--accent), var(--accent-2));
+            border-radius: 9px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 13px;
+            color: white;
+        }
+
+        .header h1 {
+            font-size: 18px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--text-primary), var(--accent));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .header-badge {
+            font-size: 10px;
+            padding: 3px 9px;
+            background: var(--accent-glow);
+            border: 1px solid var(--border-active);
+            border-radius: 20px;
+            color: var(--accent);
+            font-weight: 500;
+        }
+
+        .main {
+            padding: 24px 40px;
+            max-width: 1600px;
+            margin: 0 auto;
+        }
 
         .section-title {
-            font-size: 12px; font-weight: 600; text-transform: uppercase;
-            letter-spacing: 1.5px; color: var(--text-muted); margin-bottom: 14px;
-            display: flex; align-items: center; gap: 8px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--text-muted);
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
         }
-        .section-title::before { content: ''; width: 3px; height: 13px; background: var(--accent); border-radius: 2px; }
+
+        .section-title::before {
+            content: '';
+            width: 3px;
+            height: 13px;
+            background: var(--accent);
+            border-radius: 2px;
+        }
 
         .card {
-            background: var(--bg-card); border: 1px solid var(--border);
-            border-radius: 14px; padding: 20px; backdrop-filter: blur(10px);
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 20px;
+            backdrop-filter: blur(10px);
         }
 
         /* Run button */
         .run-btn {
-            display: inline-flex; align-items: center; gap: 8px;
-            padding: 10px 24px; background: linear-gradient(135deg, var(--accent), #00b894);
-            border: none; border-radius: 10px; color: #000; font-weight: 700;
-            font-size: 13px; cursor: pointer; font-family: inherit; transition: all 0.3s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 24px;
+            background: linear-gradient(135deg, var(--accent), #00b894);
+            border: none;
+            border-radius: 10px;
+            color: #000;
+            font-weight: 700;
+            font-size: 13px;
+            cursor: pointer;
+            font-family: inherit;
+            transition: all 0.3s;
         }
-        .run-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(0,212,170,0.3); }
-        .run-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
-        .run-btn .spinner { display: none; width: 14px; height: 14px; border: 2px solid rgba(0,0,0,0.2); border-top-color: #000; border-radius: 50%; animation: spin 0.6s linear infinite; }
-        .run-btn.running .spinner { display: block; }
-        .run-btn.running .btn-icon { display: none; }
-        @keyframes spin { to { transform: rotate(360deg); } }
-        @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 var(--accent-glow); } 50% { box-shadow: 0 0 0 8px transparent; } }
+
+        .run-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(0, 212, 170, 0.3);
+        }
+
+        .run-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .run-btn .spinner {
+            display: none;
+            width: 14px;
+            height: 14px;
+            border: 2px solid rgba(0, 0, 0, 0.2);
+            border-top-color: #000;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+        }
+
+        .run-btn.running .spinner {
+            display: block;
+        }
+
+        .run-btn.running .btn-icon {
+            display: none;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                box-shadow: 0 0 0 0 var(--accent-glow);
+            }
+
+            50% {
+                box-shadow: 0 0 0 8px transparent;
+            }
+        }
 
         /* ============================================ */
         /* PATIENT REPORT SECTION                       */
         /* ============================================ */
         .patient-report {
-            margin-bottom: 40px; border: 1px solid var(--border);
-            border-radius: 18px; overflow: hidden;
-            background: rgba(17,24,39,0.4); backdrop-filter: blur(8px);
-            opacity: 0; transform: translateY(20px);
+            margin-bottom: 40px;
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            overflow: hidden;
+            background: rgba(17, 24, 39, 0.4);
+            backdrop-filter: blur(8px);
+            opacity: 0;
+            transform: translateY(20px);
             transition: opacity 0.6s ease, transform 0.6s ease;
         }
-        .patient-report.visible { opacity: 1; transform: translateY(0); }
+
+        .patient-report.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
 
         .pr-header {
-            display: flex; align-items: center; gap: 16px;
-            padding: 18px 24px; border-bottom: 1px solid var(--border);
-            position: relative; overflow: hidden;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 18px 24px;
+            border-bottom: 1px solid var(--border);
+            position: relative;
+            overflow: hidden;
         }
-        .pr-header::before {
-            content: ''; position: absolute; top: 0; left: 0;
-            width: 100%; height: 3px;
-        }
-        .pr-header .pr-num {
-            width: 32px; height: 32px; border-radius: 8px;
-            display: flex; align-items: center; justify-content: center;
-            font-weight: 800; font-size: 14px; color: white; flex-shrink: 0;
-        }
-        .pr-header .pr-info { flex: 1; }
-        .pr-header .pr-title { font-size: 15px; font-weight: 700; }
-        .pr-header .pr-sub { font-size: 11px; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; margin-top: 2px; }
-        .pr-header .pr-badge {
-            font-size: 28px; font-weight: 800; letter-spacing: -1px;
-            padding: 4px 16px; border-radius: 10px;
-        }
-        .pr-header .pr-status { font-size: 11px; color: var(--text-muted); }
 
-        .pr-body { padding: 20px 24px; }
+        .pr-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 3px;
+        }
+
+        .pr-header .pr-num {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 14px;
+            color: white;
+            flex-shrink: 0;
+        }
+
+        .pr-header .pr-info {
+            flex: 1;
+        }
+
+        .pr-header .pr-title {
+            font-size: 15px;
+            font-weight: 700;
+        }
+
+        .pr-header .pr-sub {
+            font-size: 11px;
+            color: var(--text-muted);
+            font-family: 'JetBrains Mono', monospace;
+            margin-top: 2px;
+        }
+
+        .pr-header .pr-badge {
+            font-size: 28px;
+            font-weight: 800;
+            letter-spacing: -1px;
+            padding: 4px 16px;
+            border-radius: 10px;
+        }
+
+        .pr-header .pr-status {
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .pr-body {
+            padding: 20px 24px;
+        }
 
         /* 3-column layout: RECIST | Timeline+Matching | Prediction */
         .pr-grid {
-            display: grid; grid-template-columns: 240px 1fr 1fr; gap: 20px;
+            display: grid;
+            grid-template-columns: 240px 1fr 1fr;
+            gap: 20px;
         }
-        @media (max-width: 1200px) { .pr-grid { grid-template-columns: 1fr 1fr; } }
-        @media (max-width: 768px) { .pr-grid { grid-template-columns: 1fr; } }
+
+        @media (max-width: 1200px) {
+            .pr-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .pr-grid {
+                grid-template-columns: 1fr;
+            }
+        }
 
         /* RECIST classification column */
-        .pr-recist { text-align: center; padding: 16px 12px; }
-        .pr-recist-cat { font-size: 52px; font-weight: 800; letter-spacing: -2px; line-height: 1; }
-        .pr-recist-name { font-size: 11px; font-weight: 500; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
-        .pr-recist-reason { font-size: 12px; color: var(--text-secondary); margin-top: 8px; line-height: 1.4; }
-        .pr-stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 16px; }
-        .pr-stat { background: var(--bg-glass); border: 1px solid var(--border); border-radius: 8px; padding: 10px 6px; text-align: center; }
-        .pr-stat-val { font-size: 18px; font-weight: 700; font-family: 'JetBrains Mono', monospace; }
-        .pr-stat-lbl { font-size: 9px; color: var(--text-muted); margin-top: 2px; }
+        .pr-recist {
+            text-align: center;
+            padding: 16px 12px;
+        }
+
+        .pr-recist-cat {
+            font-size: 52px;
+            font-weight: 800;
+            letter-spacing: -2px;
+            line-height: 1;
+        }
+
+        .pr-recist-name {
+            font-size: 11px;
+            font-weight: 500;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 4px;
+        }
+
+        .pr-recist-reason {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-top: 8px;
+            line-height: 1.4;
+        }
+
+        .pr-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 8px;
+            margin-top: 16px;
+        }
+
+        .pr-stat {
+            background: var(--bg-glass);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 10px 6px;
+            text-align: center;
+        }
+
+        .pr-stat-val {
+            font-size: 18px;
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .pr-stat-lbl {
+            font-size: 9px;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
 
         /* Middle column: timeline + matching */
         .pr-mid {}
-        .pr-mid-title { font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 10px; }
 
-        .pr-timeline { display: flex; align-items: flex-end; gap: 3px; height: 80px; padding: 0 4px; margin-bottom: 28px; }
-        .pr-tbar {
-            flex: 1; border-radius: 3px 3px 0 0; min-width: 24px; position: relative;
-            transition: height 0.8s cubic-bezier(0.34,1.56,0.64,1);
+        .pr-mid-title {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            margin-bottom: 10px;
         }
-        .pr-tbar::after { content: attr(data-label); position: absolute; bottom: -18px; left: 50%; transform: translateX(-50%); font-size: 9px; color: var(--text-muted); white-space: nowrap; }
-        .pr-tbar .tv { position: absolute; top: -16px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 600; font-family: 'JetBrains Mono', monospace; white-space: nowrap; }
 
-        .pr-match { width: 100%; border-collapse: collapse; font-size: 11px; }
-        .pr-match th { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); color: var(--text-muted); font-size: 9px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 500; }
-        .pr-match td { padding: 6px 8px; border-bottom: 1px solid rgba(255,255,255,0.03); font-family: 'JetBrains Mono', monospace; }
-        .conf-bar { width: 60px; height: 5px; background: rgba(255,255,255,0.06); border-radius: 3px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
-        .conf-fill { height: 100%; border-radius: 3px; }
+        .pr-timeline {
+            display: flex;
+            align-items: flex-end;
+            gap: 3px;
+            height: 80px;
+            padding: 0 4px;
+            margin-bottom: 28px;
+        }
+
+        .pr-tbar {
+            flex: 1;
+            border-radius: 3px 3px 0 0;
+            min-width: 24px;
+            position: relative;
+            transition: height 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .pr-tbar::after {
+            content: attr(data-label);
+            position: absolute;
+            bottom: -18px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 9px;
+            color: var(--text-muted);
+            white-space: nowrap;
+        }
+
+        .pr-tbar .tv {
+            position: absolute;
+            top: -16px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 10px;
+            font-weight: 600;
+            font-family: 'JetBrains Mono', monospace;
+            white-space: nowrap;
+        }
+
+        .pr-match {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+        }
+
+        .pr-match th {
+            text-align: left;
+            padding: 6px 8px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-muted);
+            font-size: 9px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 500;
+        }
+
+        .pr-match td {
+            padding: 6px 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .conf-bar {
+            width: 60px;
+            height: 5px;
+            background: rgba(255, 255, 255, 0.06);
+            border-radius: 3px;
+            overflow: hidden;
+            display: inline-block;
+            vertical-align: middle;
+            margin-right: 6px;
+        }
+
+        .conf-fill {
+            height: 100%;
+            border-radius: 3px;
+        }
 
         /* Right column: Prediction graph */
         .pr-canvas-wrap {
-            width: 100%; height: 220px;
-            background: rgba(0,0,0,0.12); border-radius: 10px;
-            border: 1px solid var(--border); overflow: hidden;
+            width: 100%;
+            height: 220px;
+            background: rgba(0, 0, 0, 0.12);
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            overflow: hidden;
         }
-        .pr-canvas-wrap canvas { width: 100%; height: 100%; }
+
+        .pr-canvas-wrap canvas {
+            width: 100%;
+            height: 100%;
+        }
 
         /* Similar patients row below the grid */
-        .pr-similar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
-        @media (max-width: 900px) { .pr-similar { grid-template-columns: 1fr; } }
-        .pr-sim-card { background: var(--bg-glass); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
-        .pr-sim-id { font-size: 10px; color: var(--accent); font-weight: 600; font-family: 'JetBrains Mono', monospace; }
-        .pr-sim-hist { font-size: 12px; font-weight: 600; margin: 3px 0 2px; }
-        .pr-sim-sum { font-size: 11px; color: var(--text-secondary); line-height: 1.3; }
-        .pr-sim-score { font-size: 10px; color: var(--text-muted); margin-top: 4px; }
+        .pr-similar {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 16px;
+        }
+
+        @media (max-width: 900px) {
+            .pr-similar {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .pr-sim-card {
+            background: var(--bg-glass);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 10px 12px;
+        }
+
+        .pr-sim-id {
+            font-size: 10px;
+            color: var(--accent);
+            font-weight: 600;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .pr-sim-hist {
+            font-size: 12px;
+            font-weight: 600;
+            margin: 3px 0 2px;
+        }
+
+        .pr-sim-sum {
+            font-size: 11px;
+            color: var(--text-secondary);
+            line-height: 1.3;
+        }
+
+        .pr-sim-score {
+            font-size: 10px;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
 
         /* Audit at the very bottom */
         .audit-log {
-            max-height: 300px; overflow-y: auto; font-family: 'JetBrains Mono', monospace;
-            font-size: 11px; line-height: 1.6; padding: 14px;
-            background: rgba(0,0,0,0.2); border-radius: 10px; border: 1px solid var(--border);
+            max-height: 300px;
+            overflow-y: auto;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            line-height: 1.6;
+            padding: 14px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+            border: 1px solid var(--border);
         }
-        .audit-entry { padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.03); opacity: 0; animation: fadeIn 0.3s ease forwards; }
-        .audit-ts { color: var(--text-muted); }
-        .audit-node { color: var(--accent); font-weight: 500; padding: 1px 5px; border-radius: 3px; background: rgba(0,212,170,0.08); }
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 
-        .footer { text-align: center; padding: 24px 40px; color: var(--text-muted); font-size: 11px; border-top: 1px solid var(--border); }
-        .footer a { color: var(--accent); text-decoration: none; }
+        .audit-entry {
+            padding: 4px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+            opacity: 0;
+            animation: fadeIn 0.3s ease forwards;
+        }
 
-        ::-webkit-scrollbar { width: 5px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+        .audit-ts {
+            color: var(--text-muted);
+        }
+
+        .audit-node {
+            color: var(--accent);
+            font-weight: 500;
+            padding: 1px 5px;
+            border-radius: 3px;
+            background: rgba(0, 212, 170, 0.08);
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(4px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .footer {
+            text-align: center;
+            padding: 24px 40px;
+            color: var(--text-muted);
+            font-size: 11px;
+            border-top: 1px solid var(--border);
+        }
+
+        .footer a {
+            color: var(--accent);
+            text-decoration: none;
+        }
+
+        ::-webkit-scrollbar {
+            width: 5px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+        }
     </style>
 </head>
 
 <body>
-    <div class="bg-ambient"><div class="bg-orb bg-orb-1"></div><div class="bg-orb bg-orb-2"></div></div>
+    <div class="bg-ambient">
+        <div class="bg-orb bg-orb-1"></div>
+        <div class="bg-orb bg-orb-2"></div>
+    </div>
     <div class="bg-grid"></div>
 
     <div class="app">
@@ -227,35 +668,97 @@
                 <svg id="pipelineSvg" viewBox="0 0 1100 120" width="100%" height="120" style="max-width:1100px;">
                     <defs>
                         <filter id="glowActive" x="-50%" y="-50%" width="200%" height="200%">
-                            <feGaussianBlur stdDeviation="6" result="blur"/>
-                            <feFlood flood-color="#00d4aa" flood-opacity="0.5" result="color"/>
-                            <feComposite in="color" in2="blur" operator="in" result="glow"/>
-                            <feMerge><feMergeNode in="glow"/><feMergeNode in="SourceGraphic"/></feMerge>
+                            <feGaussianBlur stdDeviation="6" result="blur" />
+                            <feFlood flood-color="#00d4aa" flood-opacity="0.5" result="color" />
+                            <feComposite in="color" in2="blur" operator="in" result="glow" />
+                            <feMerge>
+                                <feMergeNode in="glow" />
+                                <feMergeNode in="SourceGraphic" />
+                            </feMerge>
                         </filter>
                         <filter id="glowDone" x="-50%" y="-50%" width="200%" height="200%">
-                            <feGaussianBlur stdDeviation="4" result="blur"/>
-                            <feFlood flood-color="#10b981" flood-opacity="0.4" result="color"/>
-                            <feComposite in="color" in2="blur" operator="in" result="glow"/>
-                            <feMerge><feMergeNode in="glow"/><feMergeNode in="SourceGraphic"/></feMerge>
+                            <feGaussianBlur stdDeviation="4" result="blur" />
+                            <feFlood flood-color="#10b981" flood-opacity="0.4" result="color" />
+                            <feComposite in="color" in2="blur" operator="in" result="glow" />
+                            <feMerge>
+                                <feMergeNode in="glow" />
+                                <feMergeNode in="SourceGraphic" />
+                            </feMerge>
                         </filter>
                     </defs>
                     <g id="svg-edges">
-                        <line id="edge-0-1" x1="160" y1="55" x2="175" y2="55" stroke="rgba(255,255,255,0.08)" stroke-width="2"/>
-                        <line id="edge-1-2" x1="310" y1="55" x2="325" y2="55" stroke="rgba(255,255,255,0.08)" stroke-width="2"/>
-                        <line id="edge-2-3" x1="460" y1="55" x2="475" y2="55" stroke="rgba(255,255,255,0.08)" stroke-width="2"/>
-                        <line id="edge-3-4" x1="610" y1="55" x2="625" y2="55" stroke="rgba(255,255,255,0.08)" stroke-width="2"/>
-                        <line id="edge-4-5" x1="760" y1="55" x2="775" y2="55" stroke="rgba(255,255,255,0.08)" stroke-width="2"/>
-                        <line id="edge-5-6" x1="910" y1="55" x2="925" y2="55" stroke="rgba(255,255,255,0.08)" stroke-width="2"/>
+                        <line id="edge-0-1" x1="160" y1="55" x2="175" y2="55" stroke="rgba(255,255,255,0.08)"
+                            stroke-width="2" />
+                        <line id="edge-1-2" x1="310" y1="55" x2="325" y2="55" stroke="rgba(255,255,255,0.08)"
+                            stroke-width="2" />
+                        <line id="edge-2-3" x1="460" y1="55" x2="475" y2="55" stroke="rgba(255,255,255,0.08)"
+                            stroke-width="2" />
+                        <line id="edge-3-4" x1="610" y1="55" x2="625" y2="55" stroke="rgba(255,255,255,0.08)"
+                            stroke-width="2" />
+                        <line id="edge-4-5" x1="760" y1="55" x2="775" y2="55" stroke="rgba(255,255,255,0.08)"
+                            stroke-width="2" />
+                        <line id="edge-5-6" x1="910" y1="55" x2="925" y2="55" stroke="rgba(255,255,255,0.08)"
+                            stroke-width="2" />
                     </g>
                     <g id="svg-particles"></g>
                     <g id="svg-nodes">
-                        <g id="svgnode-0" transform="translate(25,10)"><rect width="135" height="90" rx="12" fill="rgba(17,24,39,0.85)" stroke="rgba(255,255,255,0.08)" stroke-width="1.5"/><text x="68" y="32" text-anchor="middle" fill="white" font-size="18">&#x1F9EC;</text><text x="68" y="50" text-anchor="middle" fill="white" font-size="11" font-weight="600">Encode</text><text x="68" y="64" text-anchor="middle" fill="#64748b" font-size="8">GGUF Matrix</text><text x="68" y="80" text-anchor="middle" fill="#334155" font-size="7" id="ns-0">idle</text></g>
-                        <g id="svgnode-1" transform="translate(175,10)"><rect width="135" height="90" rx="12" fill="rgba(17,24,39,0.85)" stroke="rgba(255,255,255,0.08)" stroke-width="1.5"/><text x="68" y="32" text-anchor="middle" fill="white" font-size="18">&#x1F9E0;</text><text x="68" y="50" text-anchor="middle" fill="white" font-size="11" font-weight="600">Extract</text><text x="68" y="64" text-anchor="middle" fill="#64748b" font-size="8">Gemini LLM</text><text x="68" y="80" text-anchor="middle" fill="#334155" font-size="7" id="ns-1">idle</text></g>
-                        <g id="svgnode-2" transform="translate(325,10)"><rect width="135" height="90" rx="12" fill="rgba(17,24,39,0.85)" stroke="rgba(255,255,255,0.08)" stroke-width="1.5"/><text x="68" y="32" text-anchor="middle" fill="white" font-size="18">&#x1FAC1;</text><text x="68" y="50" text-anchor="middle" fill="white" font-size="11" font-weight="600">Imagery</text><text x="68" y="64" text-anchor="middle" fill="#64748b" font-size="8">DICOM SEG</text><text x="68" y="80" text-anchor="middle" fill="#334155" font-size="7" id="ns-2">idle</text></g>
-                        <g id="svgnode-3" transform="translate(475,10)"><rect width="135" height="90" rx="12" fill="rgba(17,24,39,0.85)" stroke="rgba(255,255,255,0.08)" stroke-width="1.5"/><text x="68" y="32" text-anchor="middle" fill="white" font-size="18">&#x1F500;</text><text x="68" y="50" text-anchor="middle" fill="white" font-size="11" font-weight="600">Reconcile</text><text x="68" y="64" text-anchor="middle" fill="#64748b" font-size="8">RECIST 1.1</text><text x="68" y="80" text-anchor="middle" fill="#334155" font-size="7" id="ns-3">idle</text></g>
-                        <g id="svgnode-4" transform="translate(625,10)"><rect width="135" height="90" rx="12" fill="rgba(17,24,39,0.85)" stroke="rgba(255,255,255,0.08)" stroke-width="1.5"/><text x="68" y="32" text-anchor="middle" fill="white" font-size="18">&#x1F50D;</text><text x="68" y="50" text-anchor="middle" fill="white" font-size="11" font-weight="600">Retrieve</text><text x="68" y="64" text-anchor="middle" fill="#64748b" font-size="8">BERT+K-Means</text><text x="68" y="80" text-anchor="middle" fill="#334155" font-size="7" id="ns-4">idle</text></g>
-                        <g id="svgnode-5" transform="translate(775,10)"><rect width="135" height="90" rx="12" fill="rgba(17,24,39,0.85)" stroke="rgba(255,255,255,0.08)" stroke-width="1.5"/><text x="68" y="32" text-anchor="middle" fill="white" font-size="18">&#x1F4C8;</text><text x="68" y="50" text-anchor="middle" fill="white" font-size="11" font-weight="600">Predict</text><text x="68" y="64" text-anchor="middle" fill="#64748b" font-size="8">NNLS Forecast</text><text x="68" y="80" text-anchor="middle" fill="#334155" font-size="7" id="ns-5">idle</text></g>
-                        <g id="svgnode-6" transform="translate(925,10)"><rect width="135" height="90" rx="12" fill="rgba(17,24,39,0.85)" stroke="rgba(255,255,255,0.08)" stroke-width="1.5"/><text x="68" y="32" text-anchor="middle" fill="white" font-size="18">&#x1F4CA;</text><text x="68" y="50" text-anchor="middle" fill="white" font-size="11" font-weight="600">Report</text><text x="68" y="64" text-anchor="middle" fill="#64748b" font-size="8">One-Pager</text><text x="68" y="80" text-anchor="middle" fill="#334155" font-size="7" id="ns-6">idle</text></g>
+                        <g id="svgnode-0" transform="translate(25,10)">
+                            <rect width="135" height="90" rx="12" fill="rgba(17,24,39,0.85)"
+                                stroke="rgba(255,255,255,0.08)" stroke-width="1.5" /><text x="68" y="32"
+                                text-anchor="middle" fill="white" font-size="18">&#x1F9EC;</text><text x="68" y="50"
+                                text-anchor="middle" fill="white" font-size="11" font-weight="600">Encode</text><text
+                                x="68" y="64" text-anchor="middle" fill="#64748b" font-size="8">GGUF Matrix</text><text
+                                x="68" y="80" text-anchor="middle" fill="#334155" font-size="7" id="ns-0">idle</text>
+                        </g>
+                        <g id="svgnode-1" transform="translate(175,10)">
+                            <rect width="135" height="90" rx="12" fill="rgba(17,24,39,0.85)"
+                                stroke="rgba(255,255,255,0.08)" stroke-width="1.5" /><text x="68" y="32"
+                                text-anchor="middle" fill="white" font-size="18">&#x1F9E0;</text><text x="68" y="50"
+                                text-anchor="middle" fill="white" font-size="11" font-weight="600">Extract</text><text
+                                x="68" y="64" text-anchor="middle" fill="#64748b" font-size="8">Mistral 7B</text><text
+                                x="68" y="80" text-anchor="middle" fill="#334155" font-size="7" id="ns-1">idle</text>
+                        </g>
+                        <g id="svgnode-2" transform="translate(325,10)">
+                            <rect width="135" height="90" rx="12" fill="rgba(17,24,39,0.85)"
+                                stroke="rgba(255,255,255,0.08)" stroke-width="1.5" /><text x="68" y="32"
+                                text-anchor="middle" fill="white" font-size="18">&#x1FAC1;</text><text x="68" y="50"
+                                text-anchor="middle" fill="white" font-size="11" font-weight="600">Imagery</text><text
+                                x="68" y="64" text-anchor="middle" fill="#64748b" font-size="8">DICOM SEG</text><text
+                                x="68" y="80" text-anchor="middle" fill="#334155" font-size="7" id="ns-2">idle</text>
+                        </g>
+                        <g id="svgnode-3" transform="translate(475,10)">
+                            <rect width="135" height="90" rx="12" fill="rgba(17,24,39,0.85)"
+                                stroke="rgba(255,255,255,0.08)" stroke-width="1.5" /><text x="68" y="32"
+                                text-anchor="middle" fill="white" font-size="18">&#x1F500;</text><text x="68" y="50"
+                                text-anchor="middle" fill="white" font-size="11" font-weight="600">Reconcile</text><text
+                                x="68" y="64" text-anchor="middle" fill="#64748b" font-size="8">RECIST 1.1</text><text
+                                x="68" y="80" text-anchor="middle" fill="#334155" font-size="7" id="ns-3">idle</text>
+                        </g>
+                        <g id="svgnode-4" transform="translate(625,10)">
+                            <rect width="135" height="90" rx="12" fill="rgba(17,24,39,0.85)"
+                                stroke="rgba(255,255,255,0.08)" stroke-width="1.5" /><text x="68" y="32"
+                                text-anchor="middle" fill="white" font-size="18">&#x1F50D;</text><text x="68" y="50"
+                                text-anchor="middle" fill="white" font-size="11" font-weight="600">Retrieve</text><text
+                                x="68" y="64" text-anchor="middle" fill="#64748b" font-size="8">BERT+K-Means</text><text
+                                x="68" y="80" text-anchor="middle" fill="#334155" font-size="7" id="ns-4">idle</text>
+                        </g>
+                        <g id="svgnode-5" transform="translate(775,10)">
+                            <rect width="135" height="90" rx="12" fill="rgba(17,24,39,0.85)"
+                                stroke="rgba(255,255,255,0.08)" stroke-width="1.5" /><text x="68" y="32"
+                                text-anchor="middle" fill="white" font-size="18">&#x1F4C8;</text><text x="68" y="50"
+                                text-anchor="middle" fill="white" font-size="11" font-weight="600">Predict</text><text
+                                x="68" y="64" text-anchor="middle" fill="#64748b" font-size="8">NNLS
+                                Forecast</text><text x="68" y="80" text-anchor="middle" fill="#334155" font-size="7"
+                                id="ns-5">idle</text>
+                        </g>
+                        <g id="svgnode-6" transform="translate(925,10)">
+                            <rect width="135" height="90" rx="12" fill="rgba(17,24,39,0.85)"
+                                stroke="rgba(255,255,255,0.08)" stroke-width="1.5" /><text x="68" y="32"
+                                text-anchor="middle" fill="white" font-size="18">&#x1F4CA;</text><text x="68" y="50"
+                                text-anchor="middle" fill="white" font-size="11" font-weight="600">Report</text><text
+                                x="68" y="64" text-anchor="middle" fill="#64748b" font-size="8">One-Pager</text><text
+                                x="68" y="80" text-anchor="middle" fill="#334155" font-size="7" id="ns-6">idle</text>
+                        </g>
                     </g>
                 </svg>
             </div>
@@ -277,7 +780,9 @@
             <!-- Audit log at the bottom -->
             <div style="margin-top:30px;">
                 <div class="section-title">Audit Trail</div>
-                <div class="card"><div class="audit-log" id="auditLog"></div></div>
+                <div class="card">
+                    <div class="audit-log" id="auditLog"></div>
+                </div>
             </div>
         </main>
 
@@ -287,271 +792,271 @@
         </footer>
     </div>
 
-<script>
-// ================================================================
-// 4 Patients
-// ================================================================
-const PATIENTS = [
-    {
-        id: 'sd', name: 'Stable Disease', category: 'SD', color: '#3b82f6',
-        data: {
-            patient_id: 'PT-2024-001', study_id: 'CT-CHEST-0042',
-            history: [
-                { label: 'Baseline', targets: [25.0, 18.0, 12.0], report: 'F1: 25mm RUL spiculated nodule. F2: 18mm LLL GGO. F3: 12mm RML solid nodule.' },
-                { label: 'Month 3', targets: [24.0, 17.0, 13.0], report: 'F1: 24mm RUL nodule, stable. F2: 17mm LLL GGO. F3: 13mm RML nodule.' },
-                { label: 'Month 6', targets: [23.0, 18.0, 12.5], report: 'F1: 23mm RUL nodule. F2: 18mm LLL GGO. F3: 12.5mm RML nodule.' },
-            ],
-            current: [{ id: 'F1', diameter_mm: 24.0 }, { id: 'F2', diameter_mm: 17.5 }, { id: 'F3', diameter_mm: 13.0 }],
-            non_target_prog: false,
-        },
-        similar: [
-            { patient_id: 'REF-007', recist_history: 'SD\u2192SD\u2192SD', summary: 'Stable small cell lung nodule, 18mm, no change over 12mo.', similarity_score: 0.89 },
-            { patient_id: 'REF-019', recist_history: 'SD\u2192SD\u2192PR', summary: 'Delayed response \u2014 initially stable, eventual shrinkage at month 9.', similarity_score: 0.82 },
-            { patient_id: 'REF-033', recist_history: 'SD\u2192SD\u2192SD', summary: 'Persistent indolent GGO 15mm, stable 18mo. Low-risk phenotype.', similarity_score: 0.78 },
-        ]
-    },
-    {
-        id: 'pd', name: 'Progressive Disease', category: 'PD', color: '#ef4444',
-        data: {
-            patient_id: 'PT-2024-002', study_id: 'CT-CHEST-0087',
-            history: [
-                { label: 'Baseline', targets: [40.0, 20.0], report: 'F1: 40mm LUL mass, irregular margins. F2: 20mm RLL nodule.' },
-                { label: 'Month 3', targets: [35.0, 18.0], report: 'F1: 35mm LUL mass, initial response. F2: 18mm RLL, decreased.' },
-                { label: 'Month 6', targets: [30.0, 15.0], report: 'F1: 30mm LUL mass, continued shrinkage. F2: 15mm RLL.' },
-            ],
-            current: [{ id: 'F1', diameter_mm: 45.0 }, { id: 'F2', diameter_mm: 22.0 }],
-            non_target_prog: false,
-        },
-        similar: [
-            { patient_id: 'REF-004', recist_history: 'PR\u2192SD\u2192PD', summary: 'Initial response lost at month 9, rapid progression. Treatment switch required.', similarity_score: 0.91 },
-            { patient_id: 'REF-015', recist_history: 'SD\u2192PD\u2192PD', summary: 'Refractory SCC. SOD doubled in 6mo despite 2nd-line therapy.', similarity_score: 0.85 },
-            { patient_id: 'REF-028', recist_history: 'PR\u2192PD', summary: 'Short-lived PR. Rapid rebound suggesting resistant clone expansion.', similarity_score: 0.79 },
-        ]
-    },
-    {
-        id: 'pr', name: 'Partial Response', category: 'PR', color: '#10b981',
-        data: {
-            patient_id: 'PT-2024-003', study_id: 'CT-CHEST-0201',
-            history: [
-                { label: 'Baseline', targets: [50.0, 30.0, 20.0], report: 'F1: 50mm RUL mass. F2: 30mm lingula nodule. F3: 20mm RLL nodule.' },
-                { label: 'Month 3', targets: [40.0, 22.0, 15.0], report: 'F1: 40mm RUL mass, decreasing. F2: 22mm lingula. F3: 15mm RLL.' },
-            ],
-            current: [{ id: 'F1', diameter_mm: 30.0 }, { id: 'F2', diameter_mm: 18.0 }, { id: 'F3', diameter_mm: 10.0 }],
-            non_target_prog: false,
-        },
-        similar: [
-            { patient_id: 'REF-003', recist_history: 'SD\u2192PR\u2192PR', summary: 'Adenocarcinoma responding to pembrolizumab. F1: 25\u219218\u219212mm.', similarity_score: 0.93 },
-            { patient_id: 'REF-022', recist_history: 'PR\u2192PR\u2192CR', summary: 'Sustained response leading to complete resolution. Durable CR at 24mo.', similarity_score: 0.86 },
-            { patient_id: 'REF-041', recist_history: 'PR\u2192SD\u2192PR', summary: 'Fluctuating response, overall positive trajectory. Continued 1st-line.', similarity_score: 0.80 },
-        ]
-    },
-    {
-        id: 'cr', name: 'Complete Response', category: 'CR', color: '#6366f1',
-        data: {
-            patient_id: 'PT-2024-004', study_id: 'CT-CHEST-0315',
-            history: [
-                { label: 'Baseline', targets: [20.0, 15.0], report: 'F1: 20mm RUL nodule, homogeneous. F2: 15mm LLL nodule.' },
-                { label: 'Month 3', targets: [10.0, 8.0], report: 'F1: 10mm RUL, significant decrease. F2: 8mm LLL, decreased.' },
-                { label: 'Month 6', targets: [5.0, 3.0], report: 'F1: 5mm RUL residual scar. F2: 3mm LLL barely visible.' },
-            ],
-            current: [],
-            non_target_prog: false,
-        },
-        similar: [
-            { patient_id: 'REF-009', recist_history: 'PR\u2192PR\u2192CR', summary: 'Complete pathological response to chemo-immunotherapy. No recurrence 12mo.', similarity_score: 0.94 },
-            { patient_id: 'REF-031', recist_history: 'PR\u2192CR\u2192CR', summary: 'Durable CR. Surveillance imaging clear 18 months.', similarity_score: 0.88 },
-            { patient_id: 'REF-048', recist_history: 'SD\u2192PR\u2192CR', summary: 'Slow but complete response to targeted therapy. EGFR+ adenocarcinoma.', similarity_score: 0.81 },
-        ]
-    },
-];
+    <script>
+        // ================================================================
+        // 4 Patients
+        // ================================================================
+        const PATIENTS = [
+            {
+                id: 'sd', name: 'Stable Disease', category: 'SD', color: '#3b82f6',
+                data: {
+                    patient_id: 'PT-2024-001', study_id: 'CT-CHEST-0042',
+                    history: [
+                        { label: 'Baseline', targets: [25.0, 18.0, 12.0], report: 'F1: 25mm RUL spiculated nodule. F2: 18mm LLL GGO. F3: 12mm RML solid nodule.' },
+                        { label: 'Month 3', targets: [24.0, 17.0, 13.0], report: 'F1: 24mm RUL nodule, stable. F2: 17mm LLL GGO. F3: 13mm RML nodule.' },
+                        { label: 'Month 6', targets: [23.0, 18.0, 12.5], report: 'F1: 23mm RUL nodule. F2: 18mm LLL GGO. F3: 12.5mm RML nodule.' },
+                    ],
+                    current: [{ id: 'F1', diameter_mm: 24.0 }, { id: 'F2', diameter_mm: 17.5 }, { id: 'F3', diameter_mm: 13.0 }],
+                    non_target_prog: false,
+                },
+                similar: [
+                    { patient_id: 'REF-007', recist_history: 'SD\u2192SD\u2192SD', summary: 'Stable small cell lung nodule, 18mm, no change over 12mo.', similarity_score: 0.89 },
+                    { patient_id: 'REF-019', recist_history: 'SD\u2192SD\u2192PR', summary: 'Delayed response \u2014 initially stable, eventual shrinkage at month 9.', similarity_score: 0.82 },
+                    { patient_id: 'REF-033', recist_history: 'SD\u2192SD\u2192SD', summary: 'Persistent indolent GGO 15mm, stable 18mo. Low-risk phenotype.', similarity_score: 0.78 },
+                ]
+            },
+            {
+                id: 'pd', name: 'Progressive Disease', category: 'PD', color: '#ef4444',
+                data: {
+                    patient_id: 'PT-2024-002', study_id: 'CT-CHEST-0087',
+                    history: [
+                        { label: 'Baseline', targets: [40.0, 20.0], report: 'F1: 40mm LUL mass, irregular margins. F2: 20mm RLL nodule.' },
+                        { label: 'Month 3', targets: [35.0, 18.0], report: 'F1: 35mm LUL mass, initial response. F2: 18mm RLL, decreased.' },
+                        { label: 'Month 6', targets: [30.0, 15.0], report: 'F1: 30mm LUL mass, continued shrinkage. F2: 15mm RLL nodule.' },
+                    ],
+                    current: [{ id: 'F1', diameter_mm: 35.0 }, { id: 'F2', diameter_mm: 20.0 }],
+                    non_target_prog: false,
+                },
+                similar: [
+                    { patient_id: 'REF-004', recist_history: 'PR\u2192SD\u2192PD', summary: 'Initial response lost at month 9, rapid progression. Treatment switch required.', similarity_score: 0.91 },
+                    { patient_id: 'REF-015', recist_history: 'SD\u2192PD\u2192PD', summary: 'Refractory SCC. SOD doubled in 6mo despite 2nd-line therapy.', similarity_score: 0.85 },
+                    { patient_id: 'REF-028', recist_history: 'PR\u2192PD', summary: 'Short-lived PR. Rapid rebound suggesting resistant clone expansion.', similarity_score: 0.79 },
+                ]
+            },
+            {
+                id: 'pr', name: 'Partial Response', category: 'PR', color: '#10b981',
+                data: {
+                    patient_id: 'PT-2024-003', study_id: 'CT-CHEST-0201',
+                    history: [
+                        { label: 'Baseline', targets: [50.0, 30.0, 20.0], report: 'F1: 50mm RUL mass. F2: 30mm lingula nodule. F3: 20mm RLL nodule.' },
+                        { label: 'Month 3', targets: [40.0, 22.0, 15.0], report: 'F1: 40mm RUL mass, decreasing. F2: 22mm lingula. F3: 15mm RLL.' },
+                    ],
+                    current: [{ id: 'F1', diameter_mm: 37.0 }, { id: 'F2', diameter_mm: 19.0 }, { id: 'F3', diameter_mm: 12.0 }],
+                    non_target_prog: false,
+                },
+                similar: [
+                    { patient_id: 'REF-003', recist_history: 'SD\u2192PR\u2192PR', summary: 'Adenocarcinoma responding to pembrolizumab. F1: 25\u219218\u219212mm.', similarity_score: 0.93 },
+                    { patient_id: 'REF-022', recist_history: 'PR\u2192PR\u2192CR', summary: 'Sustained response leading to complete resolution. Durable CR at 24mo.', similarity_score: 0.86 },
+                    { patient_id: 'REF-041', recist_history: 'PR\u2192SD\u2192PR', summary: 'Fluctuating response, overall positive trajectory. Continued 1st-line.', similarity_score: 0.80 },
+                ]
+            },
+            {
+                id: 'cr', name: 'Complete Response', category: 'CR', color: '#6366f1',
+                data: {
+                    patient_id: 'PT-2024-004', study_id: 'CT-CHEST-0315',
+                    history: [
+                        { label: 'Baseline', targets: [20.0, 15.0], report: 'F1: 20mm RUL nodule, homogeneous. F2: 15mm LLL nodule.' },
+                        { label: 'Month 3', targets: [10.0, 8.0], report: 'F1: 10mm RUL, significant decrease. F2: 8mm LLL, decreased.' },
+                        { label: 'Month 6', targets: [5.0, 3.0], report: 'F1: 5mm RUL residual scar. F2: 3mm LLL barely visible.' },
+                    ],
+                    current: [],
+                    non_target_prog: false,
+                },
+                similar: [
+                    { patient_id: 'REF-009', recist_history: 'PR\u2192PR\u2192CR', summary: 'Complete pathological response to chemo-immunotherapy. No recurrence 12mo.', similarity_score: 0.94 },
+                    { patient_id: 'REF-031', recist_history: 'PR\u2192CR\u2192CR', summary: 'Durable CR. Surveillance imaging clear 18 months.', similarity_score: 0.88 },
+                    { patient_id: 'REF-048', recist_history: 'SD\u2192PR\u2192CR', summary: 'Slow but complete response to targeted therapy. EGFR+ adenocarcinoma.', similarity_score: 0.81 },
+                ]
+            },
+        ];
 
-const RECIST_NAMES = { SD: 'Stable Disease', PD: 'Progressive Disease', PR: 'Partial Response', CR: 'Complete Response' };
-const CAT_COLORS = { SD: '#3b82f6', PD: '#ef4444', PR: '#10b981', CR: '#6366f1' };
+        const RECIST_NAMES = { SD: 'Stable Disease', PD: 'Progressive Disease', PR: 'Partial Response', CR: 'Complete Response' };
+        const CAT_COLORS = { SD: '#3b82f6', PD: '#ef4444', PR: '#10b981', CR: '#6366f1' };
 
-// ================================================================
-// RECIST Computation
-// ================================================================
-function hungarianMatch(prior, current, tol = 5.0) {
-    const matched = [], usedP = new Set(), usedC = new Set();
-    for (let ci = 0; ci < current.length; ci++) {
-        let bj = -1, bd = Infinity;
-        for (let pi = 0; pi < prior.length; pi++) {
-            if (usedP.has(pi)) continue;
-            const d = Math.abs(prior[pi] - current[ci]);
-            if (d <= tol && d < bd) { bd = d; bj = pi; }
+        // ================================================================
+        // RECIST Computation
+        // ================================================================
+        function hungarianMatch(prior, current, tol = 5.0) {
+            const matched = [], usedP = new Set(), usedC = new Set();
+            for (let ci = 0; ci < current.length; ci++) {
+                let bj = -1, bd = Infinity;
+                for (let pi = 0; pi < prior.length; pi++) {
+                    if (usedP.has(pi)) continue;
+                    const d = Math.abs(prior[pi] - current[ci]);
+                    if (d <= tol && d < bd) { bd = d; bj = pi; }
+                }
+                if (bj >= 0) {
+                    matched.push({ prior: prior[bj], current: current[ci], diff: current[ci] - prior[bj], confidence: Math.round(Math.max(0, 1 - bd / tol) * 1000) / 1000 });
+                    usedP.add(bj); usedC.add(ci);
+                }
+            }
+            return { matched, unmatched: current.filter((_, i) => !usedC.has(i)) };
         }
-        if (bj >= 0) {
-            matched.push({ prior: prior[bj], current: current[ci], diff: current[ci] - prior[bj], confidence: Math.round(Math.max(0, 1 - bd / tol) * 1000) / 1000 });
-            usedP.add(bj); usedC.add(ci);
+
+        function computeRECIST(p) {
+            const d = p.data, bl = d.history[0].targets, t1 = d.history[d.history.length - 1].targets;
+            const cur = d.current.map(f => f.diameter_mm);
+            const sodBl = bl.reduce((a, b) => a + b, 0), sodCur = cur.reduce((a, b) => a + b, 0);
+            const hSods = d.history.map(h => h.targets.reduce((a, b) => a + b, 0));
+            const sodNadir = Math.min(...hSods);
+            const mr = hungarianMatch(t1, cur), tn = mr.unmatched, nt = d.non_target_prog;
+            let cat, reason;
+            if (sodBl > 0 && sodCur === 0 && tn.length === 0 && !nt) { cat = 'CR'; reason = 'All target lesions resolved'; }
+            else if (tn.length > 0) { cat = 'PD'; reason = `New lesion detected (${tn.length} new)`; }
+            else if (nt) { cat = 'PD'; reason = 'Non-target progression'; }
+            else {
+                const pN = sodNadir > 0 ? 100 * (sodCur - sodNadir) / sodNadir : 0, aI = sodCur - sodNadir;
+                if (pN >= 20 && aI >= 5) { cat = 'PD'; reason = `Size progression (+${pN.toFixed(1)}% from nadir, +${aI.toFixed(1)}mm)`; }
+                else { const pB = sodBl > 0 ? 100 * (sodCur - sodBl) / sodBl : 0; if (pB <= -30) { cat = 'PR'; reason = `Response: ${pB.toFixed(1)}% from baseline`; } else { cat = 'SD'; reason = 'No significant change'; } }
+            }
+            return { category: cat, reason, sodBaseline: sodBl, sodCurrent: sodCur, sodNadir, historySods: hSods, matchResult: mr, trueNew: tn, currentCount: cur.length };
         }
-    }
-    return { matched, unmatched: current.filter((_, i) => !usedC.has(i)) };
-}
 
-function computeRECIST(p) {
-    const d = p.data, bl = d.history[0].targets, t1 = d.history[d.history.length - 1].targets;
-    const cur = d.current.map(f => f.diameter_mm);
-    const sodBl = bl.reduce((a, b) => a + b, 0), sodCur = cur.reduce((a, b) => a + b, 0);
-    const hSods = d.history.map(h => h.targets.reduce((a, b) => a + b, 0));
-    const sodNadir = Math.min(...hSods);
-    const mr = hungarianMatch(t1, cur), tn = mr.unmatched, nt = d.non_target_prog;
-    let cat, reason;
-    if (sodBl > 0 && sodCur === 0 && tn.length === 0 && !nt) { cat = 'CR'; reason = 'All target lesions resolved'; }
-    else if (tn.length > 0) { cat = 'PD'; reason = `New lesion detected (${tn.length} new)`; }
-    else if (nt) { cat = 'PD'; reason = 'Non-target progression'; }
-    else {
-        const pN = sodNadir > 0 ? 100 * (sodCur - sodNadir) / sodNadir : 0, aI = sodCur - sodNadir;
-        if (pN >= 20 && aI >= 5) { cat = 'PD'; reason = `Size progression (+${pN.toFixed(1)}% from nadir, +${aI.toFixed(1)}mm)`; }
-        else { const pB = sodBl > 0 ? 100 * (sodCur - sodBl) / sodBl : 0; if (pB <= -30) { cat = 'PR'; reason = `Response: ${pB.toFixed(1)}% from baseline`; } else { cat = 'SD'; reason = 'No significant change'; } }
-    }
-    return { category: cat, reason, sodBaseline: sodBl, sodCurrent: sodCur, sodNadir, historySods: hSods, matchResult: mr, trueNew: tn, currentCount: cur.length };
-}
+        function generateForecast(r) {
+            const all = [...r.historySods, r.sodCurrent];
+            const trend = all.length >= 2 ? (all[all.length - 1] - all[0]) / all.length : 0;
+            const seed = r.sodCurrent * 7 + r.historySods.length * 13;
+            const jit = (i) => Math.sin(seed + i * 3.7) * 1.5;
+            const vals = [1, 2, 3].map(i => Math.max(0, r.sodCurrent + trend * i + jit(i)));
+            const labels = ['improving', 'stable', 'deteriorating'];
+            const dom = Math.abs(trend) < 2 ? 1 : trend < 0 ? 0 : 2;
+            return { values: vals, dominantLabel: labels[dom], dominantWeight: 0.55 + Math.abs(Math.sin(seed)) * 0.3 };
+        }
 
-function generateForecast(r) {
-    const all = [...r.historySods, r.sodCurrent];
-    const trend = all.length >= 2 ? (all[all.length - 1] - all[0]) / all.length : 0;
-    const seed = r.sodCurrent * 7 + r.historySods.length * 13;
-    const jit = (i) => Math.sin(seed + i * 3.7) * 1.5;
-    const vals = [1, 2, 3].map(i => Math.max(0, r.sodCurrent + trend * i + jit(i)));
-    const labels = ['improving', 'stable', 'deteriorating'];
-    const dom = Math.abs(trend) < 2 ? 1 : trend < 0 ? 0 : 2;
-    return { values: vals, dominantLabel: labels[dom], dominantWeight: 0.55 + Math.abs(Math.sin(seed)) * 0.3 };
-}
+        // ================================================================
+        // Pipeline SVG
+        // ================================================================
+        function resetPipeline() {
+            for (let i = 0; i < 7; i++) {
+                const g = document.getElementById(`svgnode-${i}`); if (!g) continue;
+                g.querySelector('rect').setAttribute('stroke', 'rgba(255,255,255,0.08)');
+                g.querySelector('rect').setAttribute('stroke-width', '1.5');
+                g.removeAttribute('filter');
+                const ns = document.getElementById(`ns-${i}`);
+                if (ns) { ns.textContent = 'idle'; ns.setAttribute('fill', '#334155'); }
+            }
+            for (let i = 0; i < 6; i++) { const e = document.getElementById(`edge-${i}-${i + 1}`); if (e) { e.setAttribute('stroke', 'rgba(255,255,255,0.08)'); e.setAttribute('stroke-width', '2'); } }
+            const pg = document.getElementById('svg-particles'); if (pg) pg.innerHTML = '';
+        }
+        async function animateNode(step) {
+            if (step > 0) {
+                const prev = document.getElementById(`svgnode-${step - 1}`);
+                if (prev) { prev.querySelector('rect').setAttribute('stroke', '#10b981'); prev.querySelector('rect').setAttribute('stroke-width', '2'); prev.setAttribute('filter', 'url(#glowDone)'); const ns = document.getElementById(`ns-${step - 1}`); if (ns) { ns.textContent = '\u2713'; ns.setAttribute('fill', '#10b981'); } }
+                const edge = document.getElementById(`edge-${step - 1}-${step}`);
+                if (edge) { edge.setAttribute('stroke', '#00d4aa'); edge.setAttribute('stroke-width', '2.5'); spawnParticle(step - 1, step); }
+            }
+            if (step < 7) {
+                const cur = document.getElementById(`svgnode-${step}`);
+                if (cur) { cur.querySelector('rect').setAttribute('stroke', '#00d4aa'); cur.querySelector('rect').setAttribute('stroke-width', '2.5'); cur.setAttribute('filter', 'url(#glowActive)'); const ns = document.getElementById(`ns-${step}`); if (ns) { ns.textContent = '\u25CF'; ns.setAttribute('fill', '#00d4aa'); } }
+            }
+        }
+        function finalizePipeline() {
+            const g = document.getElementById('svgnode-6'); if (!g) return;
+            g.querySelector('rect').setAttribute('stroke', '#10b981'); g.querySelector('rect').setAttribute('stroke-width', '2'); g.setAttribute('filter', 'url(#glowDone)');
+            const ns = document.getElementById('ns-6'); if (ns) { ns.textContent = '\u2713'; ns.setAttribute('fill', '#10b981'); }
+        }
+        function spawnParticle(from, to) {
+            const pg = document.getElementById('svg-particles'), edge = document.getElementById(`edge-${from}-${to}`);
+            if (!pg || !edge) return;
+            const x1 = +edge.getAttribute('x1'), y1 = +edge.getAttribute('y1'), x2 = +edge.getAttribute('x2'), y2 = +edge.getAttribute('y2');
+            const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            c.setAttribute('r', '3'); c.setAttribute('fill', '#00d4aa'); c.setAttribute('opacity', '0.8');
+            const ax = document.createElementNS('http://www.w3.org/2000/svg', 'animate');
+            ax.setAttribute('attributeName', 'cx'); ax.setAttribute('from', x1); ax.setAttribute('to', x2); ax.setAttribute('dur', '0.3s'); ax.setAttribute('fill', 'freeze');
+            const ay = document.createElementNS('http://www.w3.org/2000/svg', 'animate');
+            ay.setAttribute('attributeName', 'cy'); ay.setAttribute('from', y1); ay.setAttribute('to', y2); ay.setAttribute('dur', '0.3s'); ay.setAttribute('fill', 'freeze');
+            c.appendChild(ax); c.appendChild(ay); pg.appendChild(c); setTimeout(() => c.remove(), 400);
+        }
 
-// ================================================================
-// Pipeline SVG
-// ================================================================
-function resetPipeline() {
-    for (let i = 0; i < 7; i++) {
-        const g = document.getElementById(`svgnode-${i}`); if (!g) continue;
-        g.querySelector('rect').setAttribute('stroke', 'rgba(255,255,255,0.08)');
-        g.querySelector('rect').setAttribute('stroke-width', '1.5');
-        g.removeAttribute('filter');
-        const ns = document.getElementById(`ns-${i}`);
-        if (ns) { ns.textContent = 'idle'; ns.setAttribute('fill', '#334155'); }
-    }
-    for (let i = 0; i < 6; i++) { const e = document.getElementById(`edge-${i}-${i+1}`); if (e) { e.setAttribute('stroke', 'rgba(255,255,255,0.08)'); e.setAttribute('stroke-width', '2'); } }
-    const pg = document.getElementById('svg-particles'); if (pg) pg.innerHTML = '';
-}
-async function animateNode(step) {
-    if (step > 0) {
-        const prev = document.getElementById(`svgnode-${step-1}`);
-        if (prev) { prev.querySelector('rect').setAttribute('stroke', '#10b981'); prev.querySelector('rect').setAttribute('stroke-width', '2'); prev.setAttribute('filter', 'url(#glowDone)'); const ns = document.getElementById(`ns-${step-1}`); if (ns) { ns.textContent = '\u2713'; ns.setAttribute('fill', '#10b981'); } }
-        const edge = document.getElementById(`edge-${step-1}-${step}`);
-        if (edge) { edge.setAttribute('stroke', '#00d4aa'); edge.setAttribute('stroke-width', '2.5'); spawnParticle(step - 1, step); }
-    }
-    if (step < 7) {
-        const cur = document.getElementById(`svgnode-${step}`);
-        if (cur) { cur.querySelector('rect').setAttribute('stroke', '#00d4aa'); cur.querySelector('rect').setAttribute('stroke-width', '2.5'); cur.setAttribute('filter', 'url(#glowActive)'); const ns = document.getElementById(`ns-${step}`); if (ns) { ns.textContent = '\u25CF'; ns.setAttribute('fill', '#00d4aa'); } }
-    }
-}
-function finalizePipeline() {
-    const g = document.getElementById('svgnode-6'); if (!g) return;
-    g.querySelector('rect').setAttribute('stroke', '#10b981'); g.querySelector('rect').setAttribute('stroke-width', '2'); g.setAttribute('filter', 'url(#glowDone)');
-    const ns = document.getElementById('ns-6'); if (ns) { ns.textContent = '\u2713'; ns.setAttribute('fill', '#10b981'); }
-}
-function spawnParticle(from, to) {
-    const pg = document.getElementById('svg-particles'), edge = document.getElementById(`edge-${from}-${to}`);
-    if (!pg || !edge) return;
-    const x1 = +edge.getAttribute('x1'), y1 = +edge.getAttribute('y1'), x2 = +edge.getAttribute('x2'), y2 = +edge.getAttribute('y2');
-    const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-    c.setAttribute('r', '3'); c.setAttribute('fill', '#00d4aa'); c.setAttribute('opacity', '0.8');
-    const ax = document.createElementNS('http://www.w3.org/2000/svg', 'animate');
-    ax.setAttribute('attributeName', 'cx'); ax.setAttribute('from', x1); ax.setAttribute('to', x2); ax.setAttribute('dur', '0.3s'); ax.setAttribute('fill', 'freeze');
-    const ay = document.createElementNS('http://www.w3.org/2000/svg', 'animate');
-    ay.setAttribute('attributeName', 'cy'); ay.setAttribute('from', y1); ay.setAttribute('to', y2); ay.setAttribute('dur', '0.3s'); ay.setAttribute('fill', 'freeze');
-    c.appendChild(ax); c.appendChild(ay); pg.appendChild(c); setTimeout(() => c.remove(), 400);
-}
+        // ================================================================
+        // Draw Prediction Graph on Canvas
+        // ================================================================
+        function drawPredGraph(canvas, patient, result, forecast) {
+            if (!canvas) return;
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
+            canvas.style.width = rect.width + 'px'; canvas.style.height = rect.height + 'px';
+            const ctx = canvas.getContext('2d'); ctx.scale(dpr, dpr);
+            const W = rect.width, H = rect.height;
+            const pad = { top: 30, right: 24, bottom: 38, left: 48 };
+            const hSods = result.historySods, allH = [...hSods, result.sodCurrent], fV = forecast.values;
+            const allV = [...allH, ...fV];
+            const maxV = Math.max(...allV) * 1.15, minV = Math.min(...allV.filter(v => v > 0)) * 0.8 || 0;
+            const nH = allH.length, nT = allV.length;
+            const cW = W - pad.left - pad.right, cH = H - pad.top - pad.bottom;
+            const xP = i => pad.left + (i / (nT - 1)) * cW;
+            const yP = v => pad.top + cH - ((v - minV) / (maxV - minV)) * cH;
 
-// ================================================================
-// Draw Prediction Graph on Canvas
-// ================================================================
-function drawPredGraph(canvas, patient, result, forecast) {
-    if (!canvas) return;
-    const dpr = window.devicePixelRatio || 1;
-    const rect = canvas.parentElement.getBoundingClientRect();
-    canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
-    canvas.style.width = rect.width + 'px'; canvas.style.height = rect.height + 'px';
-    const ctx = canvas.getContext('2d'); ctx.scale(dpr, dpr);
-    const W = rect.width, H = rect.height;
-    const pad = { top: 30, right: 24, bottom: 38, left: 48 };
-    const hSods = result.historySods, allH = [...hSods, result.sodCurrent], fV = forecast.values;
-    const allV = [...allH, ...fV];
-    const maxV = Math.max(...allV) * 1.15, minV = Math.min(...allV.filter(v => v > 0)) * 0.8 || 0;
-    const nH = allH.length, nT = allV.length;
-    const cW = W - pad.left - pad.right, cH = H - pad.top - pad.bottom;
-    const xP = i => pad.left + (i / (nT - 1)) * cW;
-    const yP = v => pad.top + cH - ((v - minV) / (maxV - minV)) * cH;
+            ctx.fillStyle = 'rgba(10,14,23,0.5)'; ctx.fillRect(0, 0, W, H);
 
-    ctx.fillStyle = 'rgba(10,14,23,0.5)'; ctx.fillRect(0, 0, W, H);
+            // Grid
+            ctx.strokeStyle = 'rgba(255,255,255,0.04)'; ctx.lineWidth = 1;
+            for (let i = 0; i <= 4; i++) {
+                const y = pad.top + (i / 4) * cH;
+                ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(W - pad.right, y); ctx.stroke();
+                const v = maxV - (i / 4) * (maxV - minV);
+                ctx.fillStyle = '#64748b'; ctx.font = '9px JetBrains Mono'; ctx.textAlign = 'right';
+                ctx.fillText(v.toFixed(0), pad.left - 6, y + 3);
+            }
 
-    // Grid
-    ctx.strokeStyle = 'rgba(255,255,255,0.04)'; ctx.lineWidth = 1;
-    for (let i = 0; i <= 4; i++) {
-        const y = pad.top + (i / 4) * cH;
-        ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(W - pad.right, y); ctx.stroke();
-        const v = maxV - (i / 4) * (maxV - minV);
-        ctx.fillStyle = '#64748b'; ctx.font = '9px JetBrains Mono'; ctx.textAlign = 'right';
-        ctx.fillText(v.toFixed(0), pad.left - 6, y + 3);
-    }
+            // Forecast zone
+            if (nH < nT) {
+                const fx = xP(nH - 1);
+                ctx.fillStyle = 'rgba(0,212,170,0.03)'; ctx.fillRect(fx, pad.top, W - pad.right - fx, cH);
+                ctx.strokeStyle = 'rgba(0,212,170,0.15)'; ctx.setLineDash([3, 3]);
+                ctx.beginPath(); ctx.moveTo(fx, pad.top); ctx.lineTo(fx, pad.top + cH); ctx.stroke(); ctx.setLineDash([]);
+                ctx.fillStyle = 'rgba(0,212,170,0.4)'; ctx.font = '9px Inter'; ctx.textAlign = 'center';
+                ctx.fillText('FORECAST', (fx + W - pad.right) / 2, pad.top + 12);
+            }
 
-    // Forecast zone
-    if (nH < nT) {
-        const fx = xP(nH - 1);
-        ctx.fillStyle = 'rgba(0,212,170,0.03)'; ctx.fillRect(fx, pad.top, W - pad.right - fx, cH);
-        ctx.strokeStyle = 'rgba(0,212,170,0.15)'; ctx.setLineDash([3, 3]);
-        ctx.beginPath(); ctx.moveTo(fx, pad.top); ctx.lineTo(fx, pad.top + cH); ctx.stroke(); ctx.setLineDash([]);
-        ctx.fillStyle = 'rgba(0,212,170,0.4)'; ctx.font = '9px Inter'; ctx.textAlign = 'center';
-        ctx.fillText('FORECAST', (fx + W - pad.right) / 2, pad.top + 12);
-    }
+            // Threshold lines
+            const blY = yP(result.sodBaseline);
+            ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.setLineDash([5, 3]); ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(pad.left, blY); ctx.lineTo(W - pad.right, blY); ctx.stroke();
+            ctx.fillStyle = '#94a3b8'; ctx.font = '8px Inter'; ctx.textAlign = 'left'; ctx.fillText('Baseline', W - pad.right + 3, blY + 3); ctx.setLineDash([]);
 
-    // Threshold lines
-    const blY = yP(result.sodBaseline);
-    ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.setLineDash([5, 3]); ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(pad.left, blY); ctx.lineTo(W - pad.right, blY); ctx.stroke();
-    ctx.fillStyle = '#94a3b8'; ctx.font = '8px Inter'; ctx.textAlign = 'left'; ctx.fillText('Baseline', W - pad.right + 3, blY + 3); ctx.setLineDash([]);
+            const prT = result.sodBaseline * 0.7;
+            if (prT >= minV) { const y = yP(prT); ctx.strokeStyle = 'rgba(16,185,129,0.15)'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(W - pad.right, y); ctx.stroke(); ctx.fillStyle = '#10b981'; ctx.font = '8px Inter'; ctx.fillText('-30%', W - pad.right + 3, y + 3); ctx.setLineDash([]); }
+            const pdT = result.sodNadir * 1.2;
+            if (pdT <= maxV && result.sodNadir > 0) { const y = yP(pdT); ctx.strokeStyle = 'rgba(239,68,68,0.15)'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(W - pad.right, y); ctx.stroke(); ctx.fillStyle = '#ef4444'; ctx.font = '8px Inter'; ctx.fillText('+20%', W - pad.right + 3, y + 3); ctx.setLineDash([]); }
 
-    const prT = result.sodBaseline * 0.7;
-    if (prT >= minV) { const y = yP(prT); ctx.strokeStyle = 'rgba(16,185,129,0.15)'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(W - pad.right, y); ctx.stroke(); ctx.fillStyle = '#10b981'; ctx.font = '8px Inter'; ctx.fillText('-30%', W - pad.right + 3, y + 3); ctx.setLineDash([]); }
-    const pdT = result.sodNadir * 1.2;
-    if (pdT <= maxV && result.sodNadir > 0) { const y = yP(pdT); ctx.strokeStyle = 'rgba(239,68,68,0.15)'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(W - pad.right, y); ctx.stroke(); ctx.fillStyle = '#ef4444'; ctx.font = '8px Inter'; ctx.fillText('+20%', W - pad.right + 3, y + 3); ctx.setLineDash([]); }
+            // CI band
+            if (fV.length) {
+                ctx.fillStyle = 'rgba(0,212,170,0.06)'; ctx.beginPath();
+                fV.forEach((v, i) => ctx.lineTo(xP(nH + i), yP(v * 1.12)));
+                for (let i = fV.length - 1; i >= 0; i--) ctx.lineTo(xP(nH + i), yP(fV[i] * 0.88));
+                ctx.closePath(); ctx.fill();
+            }
 
-    // CI band
-    if (fV.length) {
-        ctx.fillStyle = 'rgba(0,212,170,0.06)'; ctx.beginPath();
-        fV.forEach((v, i) => ctx.lineTo(xP(nH + i), yP(v * 1.12)));
-        for (let i = fV.length - 1; i >= 0; i--) ctx.lineTo(xP(nH + i), yP(fV[i] * 0.88));
-        ctx.closePath(); ctx.fill();
-    }
+            // Lines
+            ctx.strokeStyle = CAT_COLORS[result.category]; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+            ctx.beginPath(); allH.forEach((v, i) => i === 0 ? ctx.moveTo(xP(i), yP(v)) : ctx.lineTo(xP(i), yP(v))); ctx.stroke();
+            if (fV.length) { ctx.strokeStyle = '#00d4aa'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 3]); ctx.beginPath(); ctx.moveTo(xP(nH - 1), yP(result.sodCurrent)); fV.forEach((v, i) => ctx.lineTo(xP(nH + i), yP(v))); ctx.stroke(); ctx.setLineDash([]); }
 
-    // Lines
-    ctx.strokeStyle = CAT_COLORS[result.category]; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    ctx.beginPath(); allH.forEach((v, i) => i === 0 ? ctx.moveTo(xP(i), yP(v)) : ctx.lineTo(xP(i), yP(v))); ctx.stroke();
-    if (fV.length) { ctx.strokeStyle = '#00d4aa'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 3]); ctx.beginPath(); ctx.moveTo(xP(nH - 1), yP(result.sodCurrent)); fV.forEach((v, i) => ctx.lineTo(xP(nH + i), yP(v))); ctx.stroke(); ctx.setLineDash([]); }
+            // Points
+            allH.forEach((v, i) => { ctx.beginPath(); ctx.arc(xP(i), yP(v), i === nH - 1 ? 4 : 3, 0, Math.PI * 2); ctx.fillStyle = i === nH - 1 ? CAT_COLORS[result.category] : '#e2e8f0'; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 1; ctx.stroke(); });
+            fV.forEach((v, i) => { ctx.beginPath(); ctx.arc(xP(nH + i), yP(v), 3, 0, Math.PI * 2); ctx.fillStyle = '#00d4aa'; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 1; ctx.stroke(); });
 
-    // Points
-    allH.forEach((v, i) => { ctx.beginPath(); ctx.arc(xP(i), yP(v), i === nH - 1 ? 4 : 3, 0, Math.PI * 2); ctx.fillStyle = i === nH - 1 ? CAT_COLORS[result.category] : '#e2e8f0'; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 1; ctx.stroke(); });
-    fV.forEach((v, i) => { ctx.beginPath(); ctx.arc(xP(nH + i), yP(v), 3, 0, Math.PI * 2); ctx.fillStyle = '#00d4aa'; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 1; ctx.stroke(); });
+            // Labels
+            const hL = [...patient.data.history.map(h => h.label), 'Current'], fL = ['T+1', 'T+2', 'T+3'];
+            const aL = [...hL, ...fL];
+            ctx.fillStyle = '#64748b'; ctx.font = '9px Inter'; ctx.textAlign = 'center';
+            allV.forEach((_, i) => { if (aL[i]) ctx.fillText(aL[i], xP(i), H - pad.bottom + 14); });
+            ctx.font = '9px JetBrains Mono';
+            allV.forEach((v, i) => { ctx.fillStyle = i >= nH ? '#00d4aa' : '#e2e8f0'; ctx.fillText(v.toFixed(1), xP(i), yP(v) - 10); });
 
-    // Labels
-    const hL = [...patient.data.history.map(h => h.label), 'Current'], fL = ['T+1', 'T+2', 'T+3'];
-    const aL = [...hL, ...fL];
-    ctx.fillStyle = '#64748b'; ctx.font = '9px Inter'; ctx.textAlign = 'center';
-    allV.forEach((_, i) => { if (aL[i]) ctx.fillText(aL[i], xP(i), H - pad.bottom + 14); });
-    ctx.font = '9px JetBrains Mono';
-    allV.forEach((v, i) => { ctx.fillStyle = i >= nH ? '#00d4aa' : '#e2e8f0'; ctx.fillText(v.toFixed(1), xP(i), yP(v) - 10); });
+            // Title
+            ctx.fillStyle = '#f0f4f8'; ctx.font = '600 11px Inter'; ctx.textAlign = 'left';
+            ctx.fillText(`SOD Trajectory + Forecast \u2014 ${forecast.dominantLabel} (w=${forecast.dominantWeight.toFixed(2)})`, pad.left, 16);
+        }
 
-    // Title
-    ctx.fillStyle = '#f0f4f8'; ctx.font = '600 11px Inter'; ctx.textAlign = 'left';
-    ctx.fillText(`SOD Trajectory + Forecast \u2014 ${forecast.dominantLabel} (w=${forecast.dominantWeight.toFixed(2)})`, pad.left, 16);
-}
-
-// ================================================================
-// Build a single patient report DOM
-// ================================================================
-function buildReportHTML(idx) {
-    const p = PATIENTS[idx];
-    return `
+        // ================================================================
+        // Build a single patient report DOM
+        // ================================================================
+        function buildReportHTML(idx) {
+            const p = PATIENTS[idx];
+            return `
     <div class="patient-report" id="report-${idx}">
         <div class="pr-header" style="border-left:3px solid ${p.color};">
             <div class="pr-num" style="background:${p.color};">${idx + 1}</div>
@@ -564,35 +1069,35 @@ function buildReportHTML(idx) {
         </div>
         <div class="pr-body" id="prbody-${idx}" style="display:none;"></div>
     </div>`;
-}
+        }
 
-function renderReportBody(idx, result, forecast) {
-    const p = PATIENTS[idx];
-    const col = CAT_COLORS[result.category];
-    const body = document.getElementById(`prbody-${idx}`);
-    const allSods = [...result.historySods, result.sodCurrent];
-    const maxSod = Math.max(...allSods, 1);
-    const labels = [...p.data.history.map(h => h.label), 'Current'];
-    const nadir = Math.min(...result.historySods);
+        function renderReportBody(idx, result, forecast) {
+            const p = PATIENTS[idx];
+            const col = CAT_COLORS[result.category];
+            const body = document.getElementById(`prbody-${idx}`);
+            const allSods = [...result.historySods, result.sodCurrent];
+            const maxSod = Math.max(...allSods, 1);
+            const labels = [...p.data.history.map(h => h.label), 'Current'];
+            const nadir = Math.min(...result.historySods);
 
-    // Build matching rows
-    let matchRows = '';
-    result.matchResult.matched.forEach(m => {
-        const cc = m.confidence > 0.8 ? 'var(--success)' : m.confidence > 0.5 ? 'var(--warning)' : 'var(--danger)';
-        const dc = m.diff > 0 ? 'var(--danger)' : m.diff < 0 ? 'var(--success)' : 'var(--text-muted)';
-        matchRows += `<tr><td>${m.prior.toFixed(1)}mm</td><td>${m.current.toFixed(1)}mm</td><td style="color:${dc}">${m.diff > 0 ? '+' : ''}${m.diff.toFixed(1)}mm</td><td><span class="conf-bar"><span class="conf-fill" style="width:${m.confidence*100}%;background:${cc}"></span></span>${(m.confidence*100).toFixed(0)}%</td></tr>`;
-    });
-    result.trueNew.forEach(d => {
-        matchRows += `<tr><td style="color:var(--text-muted)">\u2014</td><td style="color:var(--danger);font-weight:600">${d.toFixed(1)}mm NEW</td><td style="color:var(--danger)">NEW</td><td>\u2014</td></tr>`;
-    });
+            // Build matching rows
+            let matchRows = '';
+            result.matchResult.matched.forEach(m => {
+                const cc = m.confidence > 0.8 ? 'var(--success)' : m.confidence > 0.5 ? 'var(--warning)' : 'var(--danger)';
+                const dc = m.diff > 0 ? 'var(--danger)' : m.diff < 0 ? 'var(--success)' : 'var(--text-muted)';
+                matchRows += `<tr><td>${m.prior.toFixed(1)}mm</td><td>${m.current.toFixed(1)}mm</td><td style="color:${dc}">${m.diff > 0 ? '+' : ''}${m.diff.toFixed(1)}mm</td><td><span class="conf-bar"><span class="conf-fill" style="width:${m.confidence * 100}%;background:${cc}"></span></span>${(m.confidence * 100).toFixed(0)}%</td></tr>`;
+            });
+            result.trueNew.forEach(d => {
+                matchRows += `<tr><td style="color:var(--text-muted)">\u2014</td><td style="color:var(--danger);font-weight:600">${d.toFixed(1)}mm NEW</td><td style="color:var(--danger)">NEW</td><td>\u2014</td></tr>`;
+            });
 
-    // Build similar cards
-    let simCards = '';
-    p.similar.forEach(s => {
-        simCards += `<div class="pr-sim-card"><div class="pr-sim-id">${s.patient_id}</div><div class="pr-sim-hist">${s.recist_history}</div><div class="pr-sim-sum">${s.summary}</div><div class="pr-sim-score">Similarity: ${(s.similarity_score*100).toFixed(0)}% &bull; ClinicalBERT</div></div>`;
-    });
+            // Build similar cards
+            let simCards = '';
+            p.similar.forEach(s => {
+                simCards += `<div class="pr-sim-card"><div class="pr-sim-id">${s.patient_id}</div><div class="pr-sim-hist">${s.recist_history}</div><div class="pr-sim-sum">${s.summary}</div><div class="pr-sim-score">Similarity: ${(s.similarity_score * 100).toFixed(0)}% &bull; ClinicalBERT</div></div>`;
+            });
 
-    body.innerHTML = `
+            body.innerHTML = `
         <div class="pr-grid">
             <!-- Col 1: RECIST -->
             <div class="pr-recist card">
@@ -632,105 +1137,106 @@ function renderReportBody(idx, result, forecast) {
         </div>
     `;
 
-    body.style.display = 'block';
+            body.style.display = 'block';
 
-    // Animate timeline bars
-    const tl = document.getElementById(`timeline-${idx}`);
-    if (tl) {
-        allSods.forEach((sod, i) => {
-            const bar = document.createElement('div');
-            bar.className = 'pr-tbar';
-            bar.setAttribute('data-label', labels[i]);
-            bar.style.height = '0%';
-            let c;
-            if (i === allSods.length - 1) c = col;
-            else if (sod === nadir) c = 'var(--accent)';
-            else c = 'rgba(148,163,184,0.25)';
-            bar.style.background = c;
-            bar.innerHTML = `<span class="tv">${sod.toFixed(0)}</span>`;
-            tl.appendChild(bar);
-            setTimeout(() => { bar.style.height = Math.max((sod / maxSod) * 100, 5) + '%'; }, 100 + i * 120);
-        });
-    }
+            // Animate timeline bars
+            const tl = document.getElementById(`timeline-${idx}`);
+            if (tl) {
+                allSods.forEach((sod, i) => {
+                    const bar = document.createElement('div');
+                    bar.className = 'pr-tbar';
+                    bar.setAttribute('data-label', labels[i]);
+                    bar.style.height = '0%';
+                    let c;
+                    if (i === allSods.length - 1) c = col;
+                    else if (sod === nadir) c = 'var(--accent)';
+                    else c = 'rgba(148,163,184,0.25)';
+                    bar.style.background = c;
+                    bar.innerHTML = `<span class="tv">${sod.toFixed(0)}</span>`;
+                    tl.appendChild(bar);
+                    setTimeout(() => { bar.style.height = Math.max((sod / maxSod) * 100, 5) + '%'; }, 100 + i * 120);
+                });
+            }
 
-    // Draw prediction canvas
-    setTimeout(() => {
-        const canvas = document.getElementById(`canvas-${idx}`);
-        drawPredGraph(canvas, p, result, forecast);
-    }, 300);
+            // Draw prediction canvas
+            setTimeout(() => {
+                const canvas = document.getElementById(`canvas-${idx}`);
+                drawPredGraph(canvas, p, result, forecast);
+            }, 300);
 
-    // Update badge
-    document.getElementById(`badge-${idx}`).textContent = result.category;
-    document.getElementById(`badge-${idx}`).style.color = col;
-    document.getElementById(`badge-${idx}`).style.background = col + '18';
+            // Update badge
+            document.getElementById(`badge-${idx}`).textContent = result.category;
+            document.getElementById(`badge-${idx}`).style.color = col;
+            document.getElementById(`badge-${idx}`).style.background = col + '18';
 
-    // Reveal animation
-    setTimeout(() => document.getElementById(`report-${idx}`).classList.add('visible'), 50);
-}
+            // Reveal animation
+            setTimeout(() => document.getElementById(`report-${idx}`).classList.add('visible'), 50);
+        }
 
-// ================================================================
-// Audit
-// ================================================================
-function addAudit(node, msg) {
-    const log = document.getElementById('auditLog');
-    const ts = new Date().toISOString().substr(11, 12);
-    const e = document.createElement('div'); e.className = 'audit-entry';
-    e.innerHTML = `<span class="audit-ts">${ts}</span> <span class="audit-node">${node}</span> ${msg}`;
-    log.appendChild(e); log.scrollTop = log.scrollHeight;
-}
+        // ================================================================
+        // Audit
+        // ================================================================
+        function addAudit(node, msg) {
+            const log = document.getElementById('auditLog');
+            const ts = new Date().toISOString().substr(11, 12);
+            const e = document.createElement('div'); e.className = 'audit-entry';
+            e.innerHTML = `<span class="audit-ts">${ts}</span> <span class="audit-node">${node}</span> ${msg}`;
+            log.appendChild(e); log.scrollTop = log.scrollHeight;
+        }
 
-// ================================================================
-// Run All
-// ================================================================
-async function runAllPatients() {
-    const btn = document.getElementById('runAllBtn');
-    btn.classList.add('running'); btn.disabled = true;
-    const status = document.getElementById('statusText');
-    const gs = document.getElementById('globalStatus');
-    document.getElementById('auditLog').innerHTML = '';
+        // ================================================================
+        // Run All
+        // ================================================================
+        async function runAllPatients() {
+            const btn = document.getElementById('runAllBtn');
+            btn.classList.add('running'); btn.disabled = true;
+            const status = document.getElementById('statusText');
+            const gs = document.getElementById('globalStatus');
+            document.getElementById('auditLog').innerHTML = '';
 
-    for (let i = 0; i < PATIENTS.length; i++) {
-        const p = PATIENTS[i];
-        const ps = document.getElementById(`prstatus-${i}`);
-        if (ps) { ps.textContent = 'Running...'; ps.style.color = '#00d4aa'; }
-        gs.textContent = `${p.data.patient_id} (${i+1}/4)`;
-        resetPipeline();
-        addAudit('system', `\u2501\u2501\u2501 ${p.data.patient_id}: ${p.name} \u2501\u2501\u2501`);
+            for (let i = 0; i < PATIENTS.length; i++) {
+                const p = PATIENTS[i];
+                const ps = document.getElementById(`prstatus-${i}`);
+                if (ps) { ps.textContent = 'Running...'; ps.style.color = '#00d4aa'; }
+                gs.textContent = `${p.data.patient_id} (${i + 1}/4)`;
+                resetPipeline();
+                addAudit('system', `\u2501\u2501\u2501 ${p.data.patient_id}: ${p.name} \u2501\u2501\u2501`);
 
-        status.textContent = `[${i+1}/4] Encode`; await animateNode(0); addAudit('encode', `${p.data.history.length} reports \u2192 matrix`); await sleep(280);
-        status.textContent = `[${i+1}/4] Extract`; await animateNode(1); p.data.history.forEach(h => addAudit('extract', `${h.label}: [${h.targets.join(',')}mm]`)); await sleep(240);
-        status.textContent = `[${i+1}/4] Imagery`; await animateNode(2); addAudit('imagery', `${p.data.current.length} findings`); await sleep(200);
-        status.textContent = `[${i+1}/4] Reconcile`; await animateNode(3);
-        const result = computeRECIST(p);
-        addAudit('reconcile', `${result.category} \u2014 ${result.reason}`); await sleep(240);
-        status.textContent = `[${i+1}/4] Retrieve`; await animateNode(4); addAudit('retrieve', `Top 3 similar patients found`); await sleep(200);
-        status.textContent = `[${i+1}/4] Predict`; await animateNode(5);
-        const forecast = generateForecast(result);
-        addAudit('predict', `${forecast.dominantLabel} (w=${forecast.dominantWeight.toFixed(2)})`); await sleep(200);
-        status.textContent = `[${i+1}/4] Report`; await animateNode(6); addAudit('report', `${p.data.patient_id} \u2192 ${result.category}`); await sleep(150);
-        finalizePipeline();
+                status.textContent = `[${i + 1}/4] Encode`; await animateNode(0); addAudit('encode', `${p.data.history.length} reports \u2192 matrix`); await sleep(280);
+                status.textContent = `[${i + 1}/4] Extract`; await animateNode(1); p.data.history.forEach(h => addAudit('extract', `${h.label}: [${h.targets.join(',')}mm]`)); await sleep(240);
+                status.textContent = `[${i + 1}/4] Imagery`; await animateNode(2); addAudit('imagery', `${p.data.current.length} findings`); await sleep(200);
+                status.textContent = `[${i + 1}/4] Reconcile`; await animateNode(3);
+                const result = computeRECIST(p);
+                addAudit('reconcile', `${result.category} \u2014 ${result.reason}`); await sleep(240);
+                status.textContent = `[${i + 1}/4] Retrieve`; await animateNode(4); addAudit('retrieve', `Top 3 similar patients found`); await sleep(200);
+                status.textContent = `[${i + 1}/4] Predict`; await animateNode(5);
+                const forecast = generateForecast(result);
+                addAudit('predict', `${forecast.dominantLabel} (w=${forecast.dominantWeight.toFixed(2)})`); await sleep(200);
+                status.textContent = `[${i + 1}/4] Report`; await animateNode(6); addAudit('report', `${p.data.patient_id} \u2192 ${result.category}`); await sleep(150);
+                finalizePipeline();
 
-        // Render the full report inline
-        renderReportBody(i, result, forecast);
-        if (ps) { ps.textContent = result.category + ' \u2713'; ps.style.color = CAT_COLORS[result.category]; }
-    }
+                // Render the full report inline
+                renderReportBody(i, result, forecast);
+                if (ps) { ps.textContent = result.category + ' \u2713'; ps.style.color = CAT_COLORS[result.category]; }
+            }
 
-    gs.textContent = '4/4 complete';
-    status.textContent = 'All 4 reports generated';
-    btn.classList.remove('running'); btn.disabled = false;
-}
+            gs.textContent = '4/4 complete';
+            status.textContent = 'All 4 reports generated';
+            btn.classList.remove('running'); btn.disabled = false;
+        }
 
-// ================================================================
-// Init
-// ================================================================
-function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+        // ================================================================
+        // Init
+        // ================================================================
+        function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
-// Build empty report shells
-const container = document.getElementById('reportsContainer');
-PATIENTS.forEach((_, i) => container.insertAdjacentHTML('beforeend', buildReportHTML(i)));
+        // Build empty report shells
+        const container = document.getElementById('reportsContainer');
+        PATIENTS.forEach((_, i) => container.insertAdjacentHTML('beforeend', buildReportHTML(i)));
 
-// Auto-run
-window.addEventListener('load', () => setTimeout(() => runAllPatients(), 400));
-</script>
+        // Auto-run
+        window.addEventListener('load', () => setTimeout(() => runAllPatients(), 400));
+    </script>
 </body>
+
 </html>
