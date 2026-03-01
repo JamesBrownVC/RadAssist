@@ -14,7 +14,11 @@
       "Bash(netstat:*)",
       "Bash(taskkill:*)",
       "Bash(powershell -Command \"Stop-Process -Id 40168 -Force\")",
-      "Bash(node server.js:*)"
+      "Bash(node server.js:*)",
+      "Bash(git stash:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git push:*)"
     ]
   }
 }
