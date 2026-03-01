@@ -1,0 +1,14 @@
+{
+    "name": "radassist-demo",
+    "version": "1.0.0",
+    "description": "RadAssist RECIST 1.1 Interactive Demo",
+    "private": true,
+    "scripts": {
+        "dev": "node server.js",
+        "start": "node server.js"
+    },
+    "dependencies": {
+        "express": "^4.21.0",
+        "http-proxy-middleware": "^3.0.5"
+    }
+}

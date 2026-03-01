@@ -1,0 +1,53 @@
+============================= test session starts =============================
+collecting ... collected 17 items
+
+tests/test_prediction.py::TestPackageImport::test_import_package PASSED  [  5%]
+tests/test_prediction.py::TestPackageImport::test_import_direct PASSED   [ 11%]
+tests/test_prediction.py::TestTrajectoryPredictor::test_fit_predict PASSED [ 17%]
+tests/test_prediction.py::TestTrajectoryPredictor::test_reconstruction_quality PASSED [ 23%]
+tests/test_prediction.py::TestTrajectoryPredictor::test_dominant_profile PASSED [ 29%]
+tests/test_prediction.py::TestTrajectoryPredictor::test_uncertainty PASSED [ 35%]
+tests/test_prediction.py::TestReportToMatrix::test_extract_patient_matrix_not_implemented PASSED [ 41%]
+tests/test_prediction.py::TestReportToMatrix::test_extract_reference_profiles_not_implemented PASSED [ 47%]
+tests/test_prediction.py::TestReportToMatrix::test_generate_synthetic_matrix PASSED [ 52%]
+tests/test_prediction.py::TestReportToMatrix::test_synthetic_archetypes[improving] PASSED [ 58%]
+tests/test_prediction.py::TestReportToMatrix::test_synthetic_archetypes[stable] PASSED [ 64%]
+tests/test_prediction.py::TestReportToMatrix::test_synthetic_archetypes[deteriorating] PASSED [ 70%]
+tests/test_prediction.py::TestReportToMatrix::test_synthetic_invalid_archetype PASSED [ 76%]
+tests/test_prediction.py::TestReportToMatrix::test_default_clinical_variables PASSED [ 82%]
+tests/test_prediction.py::TestPredictAPI::test_predict_endpoint ERROR    [ 88%]
+tests/test_prediction.py::TestPredictAPI::test_predict_with_uncertainty ERROR [ 94%]
+tests/test_prediction.py::TestPredictAPI::test_predict_from_reports_returns_501 ERROR [100%]
+
+=================================== ERRORS ====================================
+___________ ERROR at setup of TestPredictAPI.test_predict_endpoint ____________
+tests\test_prediction.py:164: in client
+    from radassist.api import create_app
+radassist\api.py:22: in <module>
+    from radassist.graph import build_graph
+radassist\graph.py:15: in <module>
+    from langchain_openai import ChatOpenAI
+E   ModuleNotFoundError: No module named 'langchain_openai'
+_______ ERROR at setup of TestPredictAPI.test_predict_with_uncertainty ________
+tests\test_prediction.py:164: in client
+    from radassist.api import create_app
+radassist\api.py:22: in <module>
+    from radassist.graph import build_graph
+radassist\graph.py:15: in <module>
+    from langchain_openai import ChatOpenAI
+E   ModuleNotFoundError: No module named 'langchain_openai'
+___ ERROR at setup of TestPredictAPI.test_predict_from_reports_returns_501 ____
+tests\test_prediction.py:164: in client
+    from radassist.api import create_app
+radassist\api.py:22: in <module>
+    from radassist.graph import build_graph
+radassist\graph.py:15: in <module>
+    from langchain_openai import ChatOpenAI
+E   ModuleNotFoundError: No module named 'langchain_openai'
+=========================== short test summary info ===========================
+ERROR tests/test_prediction.py::TestPredictAPI::test_predict_endpoint - Modul...
+ERROR tests/test_prediction.py::TestPredictAPI::test_predict_with_uncertainty
+ERROR tests/test_prediction.py::TestPredictAPI::test_predict_from_reports_returns_501
+======================== 14 passed, 3 errors in 1.88s =========================
+
+---STDERR---

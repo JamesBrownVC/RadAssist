@@ -1,0 +1,339 @@
+# =========================
+# FULL END-TO-END CODE (LangGraph)
+# OUTPUT: Structured JSON (NO REPORT GENERATION)
+# RECIST + Longitudinal True New Lesion Logic
+# =========================
+
+import json, re
+from typing import TypedDict, List, Optional, Dict, Any
+from pydantic import BaseModel, Field
+from langgraph.graph import StateGraph, END
+from langchain_openai import ChatOpenAI
+
+# =========================
+# 0) OPENROUTER KEY
+# =========================
+OPENROUTER_API_KEY = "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"
+
+MODEL_EXTRACT = "google/gemini-2.0-flash-001"
+
+llm_extract_base = ChatOpenAI(
+    model=MODEL_EXTRACT,
+    temperature=0,
+    api_key=OPENROUTER_API_KEY,
+    base_url="https://openrouter.ai/api/v1",
+)
+
+# =========================
+# 1) STATE
+# =========================
+class State(TypedDict, total=False):
+    patient_id: str
+    reports_history: List[Dict[str, Any]]
+    current: Dict[str, Any]
+    baseline_accession: Optional[str]
+
+    extracted_history: List[Dict[str, Any]]
+    timeline: Dict[str, Any]
+    recist_result: Dict[str, Any]
+    analysis: Dict[str, Any]      # ← ADD THIS
+    final_output: Dict[str, Any]
+
+
+# =========================
+# 2) Extraction Schema
+# =========================
+class ExtractedReport(BaseModel):
+    accession: str
+    scan_date: Optional[str] = None
+    targets: List[Dict[str, Any]] = Field(default_factory=list)
+    flags: Dict[str, Optional[bool]] = Field(default_factory=lambda: {
+        "new_lesions_present": None,
+        "unequivocal_non_target_progression": None
+    })
+
+llm_extract = llm_extract_base.with_structured_output(ExtractedReport)
+
+
+# =========================
+# 3) Matching Utility
+# =========================
+def match_by_diameter(prior: List[float], current: List[float], tol_mm: float = 5.0):
+    prior_remaining = prior[:]
+    unmatched_current = []
+
+    for c in sorted(current):
+        if not prior_remaining:
+            unmatched_current.append(c)
+            continue
+        j = min(range(len(prior_remaining)), key=lambda i: abs(prior_remaining[i] - c))
+        if abs(prior_remaining[j] - c) <= tol_mm:
+            prior_remaining.pop(j)
+        else:
+            unmatched_current.append(c)
+
+    return unmatched_current
+
+
+# =========================
+# 4) True New Lesion Logic (T-2 Correction)
+# =========================
+def detect_true_new_lesions(t2, t1, t_current, tol=5.0):
+
+    unmatched_vs_t1 = match_by_diameter(t1, t_current, tol)
+
+    true_new = []
+    reappeared = []
+
+    for lesion in unmatched_vs_t1:
+        existed_in_t2 = any(abs(lesion - d) <= tol for d in t2)
+        if existed_in_t2:
+            reappeared.append(lesion)
+        else:
+            true_new.append(lesion)
+
+    return true_new, reappeared
+
+
+# =========================
+# 5) RECIST Hardcoded
+# =========================
+def compute_recist(baseline_targets, history_sods, current_targets,
+                   true_new_count, non_target_prog):
+
+    sod_base = sum(baseline_targets) if baseline_targets else None
+    sod_cur  = sum(current_targets) if current_targets else None
+    sod_nadir = min([x["sod_mm"] for x in history_sods], default=sod_base) if sod_base else None
+
+    def pct(cur, ref):
+        if ref is None or ref <= 0:
+            return None
+        return 100.0 * (cur - ref) / ref
+
+    pct_base = pct(sod_cur, sod_base) if sod_cur else None
+    pct_nadir = pct(sod_cur, sod_nadir) if sod_cur else None
+    abs_inc = (sod_cur - sod_nadir) if sod_cur and sod_nadir else None
+
+    if true_new_count > 0:
+        return "PD", "True new lesion detected"
+
+    if non_target_prog:
+        return "PD", "Unequivocal non-target progression"
+
+    if pct_nadir and pct_nadir >= 20 and abs_inc and abs_inc >= 5:
+        return "PD", "Progression by size criteria"
+
+    if pct_base and pct_base <= -30:
+        return "PR", "Partial response"
+
+    return "SD", "Stable disease"
+
+
+# =========================
+# 6) NODES
+# =========================
+def node_extract_history(state: State):
+    extracted = []
+    for r in state["reports_history"]:
+        prompt = f"""
+Extract measurable lesions from this report.
+
+Return structured JSON with:
+- accession: string
+- scan_date: string if present else null
+- targets: list of objects with:
+    - current_mm: numeric diameter in millimeters
+
+Report:
+{r['report_text']}
+"""
+        out = llm_extract.invoke(prompt)
+        extracted.append(out.model_dump())
+    return {"extracted_history": extracted}
+
+
+def node_merge_timeline(state: State):
+    hist = state["extracted_history"]
+
+    def key(x): return x.get("scan_date") or "9999"
+    hist_sorted = sorted(hist, key=key)
+
+    sods = []
+    for h in hist_sorted:
+        diams = [t.get("current_mm") for t in h.get("targets", [])
+                 if isinstance(t.get("current_mm"), (int,float))]
+        if diams:
+            sods.append({"accession": h["accession"], "sod_mm": sum(diams)})
+
+    return {"timeline": {
+        "history_sorted": hist_sorted,
+        "history_sods": sods,
+        "baseline_accession": state.get("baseline_accession")
+    }}
+
+def node_detect_and_classify(state: State):
+
+    try:
+        hist = state.get("timeline", {}).get("history_sorted", [])
+
+        t_current = [
+            f.get("diameter_mm")
+            for f in state.get("current", {}).get("findings", [])
+            if isinstance(f.get("diameter_mm"), (int, float))
+        ]
+
+        # Default safe output
+        output = {
+            "recist_result": {
+                "category": "UNDEFINED",
+                "reason": "Insufficient data"
+            },
+            "analysis": {
+                "true_new_lesions_mm": [],
+                "reappeared_lesions_mm": [],
+                "current_lesion_count": len(t_current),
+                "previous_lesion_count": 0
+            }
+        }
+
+        if len(hist) < 2:
+            return output
+
+        t2 = [
+            t.get("current_mm")
+            for t in hist[-2].get("targets", [])
+            if isinstance(t.get("current_mm"), (int, float))
+        ]
+
+        t1 = [
+            t.get("current_mm")
+            for t in hist[-1].get("targets", [])
+            if isinstance(t.get("current_mm"), (int, float))
+        ]
+
+        true_new, reappeared = detect_true_new_lesions(t2, t1, t_current)
+
+        baseline_acc = state.get("timeline", {}).get("baseline_accession")
+        baseline_obj = next((h for h in hist if h.get("accession") == baseline_acc), None)
+
+        baseline_targets = []
+        if baseline_obj:
+            baseline_targets = [
+                t.get("current_mm")
+                for t in baseline_obj.get("targets", [])
+                if isinstance(t.get("current_mm"), (int, float))
+            ]
+
+        non_target_prog = state.get("current", {}).get("flags", {}).get(
+            "unequivocal_non_target_progression", False
+        )
+
+        category, reason = compute_recist(
+            baseline_targets,
+            state.get("timeline", {}).get("history_sods", []),
+            t_current,
+            len(true_new),
+            non_target_prog
+        )
+
+        return {
+            "recist_result": {
+                "category": category,
+                "reason": reason
+            },
+            "analysis": {
+                "true_new_lesions_mm": true_new,
+                "reappeared_lesions_mm": reappeared,
+                "current_lesion_count": len(t_current),
+                "previous_lesion_count": len(t1)
+            }
+        }
+
+    except Exception as e:
+        # HARD SAFE FALLBACK
+        return {
+            "recist_result": {
+                "category": "ERROR",
+                "reason": str(e)
+            },
+            "analysis": {
+                "true_new_lesions_mm": [],
+                "reappeared_lesions_mm": [],
+                "current_lesion_count": 0,
+                "previous_lesion_count": 0
+            }
+        }
+
+def node_build_json_output(state: State):
+
+    output = {
+        "patient_id": state.get("patient_id"),
+        "recist_assessment": state["recist_result"],
+        "lesion_analysis": state["analysis"],
+        "bullet_points": [
+            f"RECIST category: {state['recist_result']['category']}",
+            f"Reason: {state['recist_result']['reason']}",
+            f"True new lesions detected: {len(state['analysis']['true_new_lesions_mm'])}",
+            f"Reappeared lesions (possible reporting variability): {len(state['analysis']['reappeared_lesions_mm'])}",
+            f"Current lesion count: {state['analysis']['current_lesion_count']}",
+            f"Previous lesion count: {state['analysis']['previous_lesion_count']}"
+        ]
+    }
+
+    return {"final_output": output}
+
+
+# =========================
+# 7) BUILD GRAPH
+# =========================
+g = StateGraph(State)
+
+g.add_node("extract_history", node_extract_history)
+g.add_node("merge_timeline", node_merge_timeline)
+g.add_node("detect_and_classify", node_detect_and_classify)
+g.add_node("build_output", node_build_json_output)
+
+g.set_entry_point("extract_history")
+
+g.add_edge("extract_history", "merge_timeline")
+g.add_edge("merge_timeline", "detect_and_classify")
+g.add_edge("detect_and_classify", "build_output")
+g.add_edge("build_output", END)
+
+graph = g.compile()
+
+# =========================
+# 9) Example input + run
+# =========================
+fake_input = {
+    "patient_id": "P001",
+    "locale": "fr-FR",
+    "excel_path": "Liste examen UNBOXED finaliseģe v2 (avec mesures).xlsx",  # change if needed
+
+    "reports_history": [
+        {"accession": "PREV_2", "scan_date": "2024-01-01",
+         "report_text": "CLINICAL INFORMATION. NODULE CONTROL.  STUDY TECHNIQUE. Helical CT and HRCT were performed from pulmonary vertices to the upper hemiabdomen. .   REPORT.   Slight signs of paraseptal emphysema in the right apex. -F4 6.5 mm nodular image in RLL, unique, uncharacteristic and stable. There is no evidence of parenchymal condensation. Dilatation of the proximal tracheobronchial tree. Hilia of vascular aspect. Cardiovascular structures without significant pathological alterations. Mediastinal structures of normal morphology. No significant mediastinal, axillary, or supraclavicular adenomegaly are observed. No pleural or pericardial effusion is observed. There are no appreciable alterations of the chest wall or the upper hemiabdomen. .   CONCLUSIONS. Slight signs of paraseptal emphysema in the right apex, unchanged. 6.5 mm nodular image in RLL, unique, uncharacteristic and stable. Dilatation of the proximal tracheobronchial tree. Re-monitoring is suggested in 6 months."},
+        {"accession": "PREV_1", "scan_date": "2024-03-01",
+         "report_text": "CLINICAL INFORMATION. NODULE CONTROL.  STUDY TECHNIQUE. Helical CT and HRCT were performed from pulmonary vertices to the upper hemiabdomen. .   REPORT.   Slight signs of paraseptal emphysema in the right apex. -F4 6.5 mm nodular image in RLL, unique, uncharacteristic and stable. There is no evidence of parenchymal condensation. Dilatation of the proximal tracheobronchial tree. Hilia of vascular aspect. Cardiovascular structures without significant pathological alterations. Mediastinal structures of normal morphology. No significant mediastinal, axillary, or supraclavicular adenomegaly are observed. No pleural or pericardial effusion is observed. There are no appreciable alterations of the chest wall or the upper hemiabdomen. .   CONCLUSIONS. Slight signs of paraseptal emphysema in the right apex, unchanged. 6.5 mm nodular image in RLL, unique, uncharacteristic and stable. Dilatation of the proximal tracheobronchial tree. Re-monitoring is suggested in 6 months."},
+    ],
+
+    "current": {
+        "accession": "CURRENT",
+        "scan_date": "2024-06-01",
+        "series_name": "S2 CEV torax",
+        "findings": [
+            {"finding_id": "F1", "diameter_mm": 2.5},
+            {"finding_id": "F2", "diameter_mm": 7.3},
+            {"finding_id": "F3", "diameter_mm": 7.1},
+        ],
+        "flags": {
+            "new_lesions_present": None,
+            "unequivocal_non_target_progression": False
+        }
+    },
+
+    "baseline_accession": "PREV_2",
+}
+
+out = graph.invoke(fake_input)
+print(json.dumps(out["final_output"], indent=2))
