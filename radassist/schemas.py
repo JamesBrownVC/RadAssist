@@ -2,7 +2,8 @@
 Data schemas for the RadAssist pipeline.
 
 Defines typed structures for workflow state, LLM extraction output,
-and RECIST classification results.
+RECIST classification results, and all intermediate data flowing
+through the 7-node LangGraph pipeline.
 """
 
 from __future__ import annotations
@@ -55,103 +56,90 @@ class ExtractedReport(BaseModel):
 # ---------------------------------------------------------------------------
 
 class RecistCategory(str, Enum):
-    """RECIST 1.1 response categories."""
-
-    CR = "CR"   # Complete Response — all target lesions resolved
-    PR = "PR"   # Partial Response — >=30% decrease from baseline
-    SD = "SD"   # Stable Disease — neither PR nor PD
-    PD = "PD"   # Progressive Disease — >=20% increase or new lesions
+    CR = "CR"
+    PR = "PR"
+    SD = "SD"
+    PD = "PD"
     ERROR = "ERROR"
     UNDEFINED = "UNDEFINED"
 
 
 class RecistResult(BaseModel):
-    """Result of a RECIST 1.1 classification."""
-
-    category: str  # One of RecistCategory values
+    category: str
     reason: str
 
 
 class LesionAnalysis(BaseModel):
-    """Detailed lesion-level analysis produced alongside a RECIST result."""
-
     true_new_lesions_mm: List[float] = Field(default_factory=list)
     reappeared_lesions_mm: List[float] = Field(default_factory=list)
     current_lesion_count: int = 0
     previous_lesion_count: int = 0
-    match_confidences: List[float] = Field(
-        default_factory=list,
-        description="0.0–1.0 confidence score per matched lesion pair",
-    )
+    lesion_matches: List[Dict[str, Any]] = Field(default_factory=list)
+    history_sods: List[float] = Field(default_factory=list)
+    current_sod: float = 0.0
 
 
 class TrajectoryPrediction(BaseModel):
-    """Output of the patient trajectory prediction module."""
-
-    predicted_future: List[List[float]] = Field(
-        description="Predicted future states matrix (N_vars × H), row-major"
-    )
+    predicted_future: List[List[float]] = Field(default_factory=list)
     variable_names: List[str] = Field(default_factory=list)
-    forecast_horizon: int = Field(description="Number of future time steps predicted")
-    dominant_profile_index: int = Field(
-        default=-1,
-        description="Index of the most influential reference profile for the forecast",
-    )
-    confidence_intervals: Optional[Dict[str, List[List[float]]]] = Field(
-        default=None,
-        description="'lower' and 'upper' bound matrices (N_vars × H), row-major",
-    )
-    mean_historical_weights: List[float] = Field(
-        default_factory=list,
-        description="Average weight assigned to each reference profile during fitting",
-    )
-    reconstruction_r_squared: float = Field(
-        default=0.0,
-        description="R² score of the historical reconstruction (0–1)",
-    )
+    forecast_horizon: int = 0
+    dominant_profile_index: int = -1
+    confidence_intervals: Optional[Dict[str, List[List[float]]]] = None
+    mean_historical_weights: List[float] = Field(default_factory=list)
+    reconstruction_r_squared: float = 0.0
 
 
 # ---------------------------------------------------------------------------
-# LangGraph workflow state
+# LangGraph workflow state (7-node pipeline)
 # ---------------------------------------------------------------------------
 
 class State(TypedDict, total=False):
-    """Full state dictionary flowing through the LangGraph pipeline.
+    """Full state flowing through the 7-node LangGraph pipeline.
 
-    Fields populated at each stage:
-        - Input: patient_id, study_id, findings, latest_analysis,
-          penultimate_analysis, previous_studies, baseline_accession
-        - After extract_previous: extracted_t1, extracted_t2
-        - After detect_and_classify: recist_result, analysis
-        - After build_output: final_output
+    Populated at each stage:
+      Input         → patient_id, study_id, findings, latest_analysis, penultimate_analysis
+      encode_reports → patient_matrix, matrix_variables, encoder_backend
+      extract_lesions → extracted_t1, extracted_t2
+      analyze_imagery → algo_findings
+      reconcile      → recist_result, analysis, discrepancies
+      retrieve_similar → similar_patients
+      predict_trajectory → trajectory_prediction
+      build_report   → final_output
     """
 
-    # --- Input fields (set before pipeline runs) ---
+    # --- Input ---
     patient_id: str
     study_id: str
     findings: List[Dict[str, Any]]
-    latest_analysis: str       # T-1 report text
-    penultimate_analysis: str  # T-2 report text
+    latest_analysis: str
+    penultimate_analysis: str
     previous_studies: List[str]
-
-    # Full history: ordered list of prior study dicts, each with
-    # at least {"report_text": str} and optionally {"accession": str}.
-    # When provided, ALL timepoints are extracted (not just T-1/T-2).
     prior_studies: List[Dict[str, Any]]
-
-    # Explicit baseline — the accession number of the baseline study.
-    # If not set, the earliest available timepoint is used.
     baseline_accession: Optional[str]
 
-    # --- Computed by pipeline nodes ---
+    # --- Node 1: encode_reports ---
+    patient_matrix: List[List[float]]
+    matrix_variables: List[str]
+    encoder_backend: str
+
+    # --- Node 2: extract_lesions ---
     extracted_t1: Dict[str, Any]
     extracted_t2: Dict[str, Any]
-    # Full extracted history (when prior_studies provided)
     extracted_history: List[Dict[str, Any]]
-    history_sods: List[float]
+
+    # --- Node 3: analyze_imagery ---
+    algo_findings: List[Dict[str, Any]]
+
+    # --- Node 4: reconcile ---
     recist_result: Dict[str, Any]
     analysis: Dict[str, Any]
-    final_output: Dict[str, Any]
+    discrepancies: List[Dict[str, Any]]
 
-    # --- Trajectory prediction (optional, added by prediction node) ---
+    # --- Node 5: retrieve_similar ---
+    similar_patients: List[Dict[str, Any]]
+
+    # --- Node 6: predict_trajectory ---
     trajectory_prediction: Dict[str, Any]
+
+    # --- Node 7: build_report ---
+    final_output: Dict[str, Any]
