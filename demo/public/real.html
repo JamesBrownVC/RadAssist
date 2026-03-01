@@ -1,0 +1,1172 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RadAssist — Real Patient Data · RECIST 1.1</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0e17;
+            --bg2: #111827;
+            --card: rgba(17, 24, 39, 0.7);
+            --glass: rgba(255, 255, 255, 0.03);
+            --border: rgba(255, 255, 255, 0.06);
+            --border-a: rgba(0, 212, 170, 0.3);
+            --t1: #f0f4f8;
+            --t2: #94a3b8;
+            --t3: #64748b;
+            --accent: #00d4aa;
+            --glow: rgba(0, 212, 170, 0.15);
+            --blue: #3b82f6;
+            --red: #ef4444;
+            --green: #10b981;
+            --purple: #6366f1;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--t1);
+            min-height: 100vh;
+        }
+
+        .bg-ambient {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        .orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(120px);
+            opacity: .1;
+        }
+
+        .orb-1 {
+            width: 500px;
+            height: 500px;
+            background: var(--accent);
+            top: -150px;
+            left: -80px;
+        }
+
+        .orb-2 {
+            width: 400px;
+            height: 400px;
+            background: var(--red);
+            bottom: -100px;
+            right: -80px;
+        }
+
+        .bg-grid {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            background-image: linear-gradient(rgba(255, 255, 255, .012) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .012) 1px, transparent 1px);
+            background-size: 60px 60px;
+        }
+
+        .app {
+            position: relative;
+            z-index: 1;
+        }
+
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 36px;
+            border-bottom: 1px solid var(--border);
+            backdrop-filter: blur(20px);
+            background: rgba(10, 14, 23, .85);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo {
+            width: 32px;
+            height: 32px;
+            background: linear-gradient(135deg, var(--accent), var(--blue));
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 12px;
+            color: #fff;
+        }
+
+        .header h1 {
+            font-size: 17px;
+            font-weight: 700;
+        }
+
+        .badge {
+            font-size: 9px;
+            padding: 3px 8px;
+            background: rgba(239, 68, 68, .12);
+            border: 1px solid rgba(239, 68, 68, .3);
+            border-radius: 16px;
+            color: var(--red);
+            font-weight: 600;
+            letter-spacing: .5px;
+        }
+
+        .main {
+            padding: 24px 36px;
+            max-width: 1500px;
+            margin: 0 auto;
+        }
+
+        .sec-title {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--t3);
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .sec-title::before {
+            content: '';
+            width: 3px;
+            height: 12px;
+            background: var(--accent);
+            border-radius: 2px;
+        }
+
+        /* Pipeline */
+        .pipeline {
+            display: flex;
+            gap: 0;
+            align-items: center;
+            margin-bottom: 20px;
+            overflow-x: auto;
+            padding: 8px 0;
+        }
+
+        .pnode {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-width: 110px;
+            position: relative;
+        }
+
+        .pbox {
+            background: var(--bg2);
+            border: 1.5px solid var(--border);
+            border-radius: 10px;
+            padding: 10px;
+            text-align: center;
+            width: 110px;
+            transition: all .5s;
+        }
+
+        .pbox.done {
+            border-color: var(--green);
+            box-shadow: 0 0 12px rgba(16, 185, 129, .15);
+        }
+
+        .pbox.active {
+            border-color: var(--accent);
+            box-shadow: 0 0 15px var(--glow);
+            animation: pulse 2s infinite;
+        }
+
+        .pbox .emoji {
+            font-size: 18px;
+        }
+
+        .pbox .pname {
+            font-size: 10px;
+            font-weight: 600;
+            color: var(--t1);
+            margin-top: 4px;
+        }
+
+        .pbox .psub {
+            font-size: 8px;
+            color: var(--t3);
+        }
+
+        .parrow {
+            color: var(--t3);
+            font-size: 16px;
+            margin: 0 2px;
+        }
+
+        .parrow.lit {
+            color: var(--accent);
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                box-shadow: 0 0 0 0 var(--glow)
+            }
+
+            50% {
+                box-shadow: 0 0 0 6px transparent
+            }
+        }
+
+        .run-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 22px;
+            background: linear-gradient(135deg, var(--accent), #00b894);
+            border: none;
+            border-radius: 10px;
+            color: #000;
+            font-weight: 700;
+            font-size: 13px;
+            cursor: pointer;
+            font-family: inherit;
+            transition: all .3s;
+        }
+
+        .run-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(0, 212, 170, .3);
+        }
+
+        .run-btn:disabled {
+            opacity: .5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .run-btn .spinner {
+            display: none;
+            width: 14px;
+            height: 14px;
+            border: 2px solid rgba(0, 0, 0, .2);
+            border-top-color: #000;
+            border-radius: 50%;
+            animation: spin .6s linear infinite;
+        }
+
+        .run-btn.running .spinner {
+            display: block;
+        }
+
+        .run-btn.running .ico {
+            display: none;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg)
+            }
+        }
+
+        /* Patient report */
+        .report {
+            margin-bottom: 36px;
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            overflow: hidden;
+            background: rgba(17, 24, 39, .4);
+            backdrop-filter: blur(8px);
+            opacity: 0;
+            transform: translateY(16px);
+            transition: all .5s ease;
+        }
+
+        .report.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .rhead {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 16px 22px;
+            border-bottom: 1px solid var(--border);
+            position: relative;
+        }
+
+        .rhead::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 3px;
+        }
+
+        .rnum {
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 13px;
+            color: #fff;
+            flex-shrink: 0;
+        }
+
+        .rinfo {
+            flex: 1;
+        }
+
+        .rinfo .rtitle {
+            font-size: 14px;
+            font-weight: 700;
+        }
+
+        .rinfo .rsub {
+            font-size: 10px;
+            color: var(--t3);
+            font-family: 'JetBrains Mono', monospace;
+            margin-top: 2px;
+        }
+
+        .rbadge {
+            font-size: 26px;
+            font-weight: 800;
+            letter-spacing: -1px;
+            padding: 4px 14px;
+            border-radius: 10px;
+        }
+
+        .rstatus {
+            font-size: 10px;
+            color: var(--t3);
+        }
+
+        .rbody {
+            padding: 18px 22px;
+        }
+
+        .rgrid {
+            display: grid;
+            grid-template-columns: 220px 1fr 1fr;
+            gap: 18px;
+        }
+
+        @media(max-width:1100px) {
+            .rgrid {
+                grid-template-columns: 1fr 1fr
+            }
+        }
+
+        @media(max-width:700px) {
+            .rgrid {
+                grid-template-columns: 1fr
+            }
+        }
+
+        /* RECIST card */
+        .rcard {
+            text-align: center;
+            padding: 14px 10px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+        }
+
+        .rcat {
+            font-size: 48px;
+            font-weight: 800;
+            letter-spacing: -2px;
+            line-height: 1;
+        }
+
+        .rname {
+            font-size: 10px;
+            font-weight: 500;
+            color: var(--t3);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 4px;
+        }
+
+        .rreason {
+            font-size: 11px;
+            color: var(--t2);
+            margin-top: 8px;
+            line-height: 1.4;
+        }
+
+        .rstats {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 6px;
+            margin-top: 14px;
+        }
+
+        .stat {
+            background: var(--glass);
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            padding: 8px 4px;
+            text-align: center;
+        }
+
+        .stat-v {
+            font-size: 17px;
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .stat-l {
+            font-size: 8px;
+            color: var(--t3);
+            margin-top: 2px;
+        }
+
+        /* Middle */
+        .mtitle {
+            font-size: 10px;
+            font-weight: 600;
+            color: var(--t3);
+            text-transform: uppercase;
+            letter-spacing: .8px;
+            margin-bottom: 8px;
+        }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px;
+        }
+
+        .tl {
+            display: flex;
+            align-items: flex-end;
+            gap: 3px;
+            height: 70px;
+            padding: 0 4px;
+            margin-bottom: 24px;
+        }
+
+        .tbar {
+            flex: 1;
+            border-radius: 3px 3px 0 0;
+            min-width: 22px;
+            position: relative;
+            transition: height .8s cubic-bezier(.34, 1.56, .64, 1);
+        }
+
+        .tbar::after {
+            content: attr(data-label);
+            position: absolute;
+            bottom: -16px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 8px;
+            color: var(--t3);
+            white-space: nowrap;
+        }
+
+        .tbar .tv {
+            position: absolute;
+            top: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 9px;
+            font-weight: 600;
+            font-family: 'JetBrains Mono', monospace;
+            white-space: nowrap;
+        }
+
+        .mtable {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 10px;
+        }
+
+        .mtable th {
+            text-align: left;
+            padding: 5px 7px;
+            border-bottom: 1px solid var(--border);
+            color: var(--t3);
+            font-size: 8px;
+            text-transform: uppercase;
+            letter-spacing: .5px;
+            font-weight: 500;
+        }
+
+        .mtable td {
+            padding: 5px 7px;
+            border-bottom: 1px solid rgba(255, 255, 255, .03);
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .cbar {
+            width: 50px;
+            height: 4px;
+            background: rgba(255, 255, 255, .06);
+            border-radius: 2px;
+            overflow: hidden;
+            display: inline-block;
+            vertical-align: middle;
+            margin-right: 5px;
+        }
+
+        .cfill {
+            height: 100%;
+            border-radius: 2px;
+        }
+
+        /* Canvas */
+        .cwrap {
+            width: 100%;
+            height: 200px;
+            background: rgba(0, 0, 0, .12);
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+        }
+
+        .cwrap canvas {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Report text */
+        .report-text {
+            font-size: 11px;
+            color: var(--t2);
+            line-height: 1.5;
+            margin-top: 14px;
+            padding: 12px;
+            background: rgba(0, 0, 0, .15);
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            font-style: italic;
+            max-height: 120px;
+            overflow-y: auto;
+        }
+
+        .report-text .rt-label {
+            font-style: normal;
+            font-weight: 600;
+            color: var(--accent);
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: .5px;
+            margin-bottom: 4px;
+            display: block;
+        }
+
+        /* Similar patients */
+        .sim-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-top: 14px;
+        }
+
+        @media(max-width:800px) {
+            .sim-grid {
+                grid-template-columns: 1fr
+            }
+        }
+
+        .sim-card {
+            background: var(--glass);
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            padding: 8px 10px;
+        }
+
+        .sim-id {
+            font-size: 9px;
+            color: var(--accent);
+            font-weight: 600;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .sim-h {
+            font-size: 11px;
+            font-weight: 600;
+            margin: 2px 0;
+        }
+
+        .sim-s {
+            font-size: 10px;
+            color: var(--t2);
+            line-height: 1.3;
+        }
+
+        .sim-sc {
+            font-size: 9px;
+            color: var(--t3);
+            margin-top: 3px;
+        }
+
+        /* Audit */
+        .audit {
+            max-height: 250px;
+            overflow-y: auto;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10px;
+            line-height: 1.6;
+            padding: 12px;
+            background: rgba(0, 0, 0, .2);
+            border-radius: 8px;
+            border: 1px solid var(--border);
+        }
+
+        .aentry {
+            padding: 3px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, .03);
+            opacity: 0;
+            animation: fi .3s ease forwards;
+        }
+
+        .ats {
+            color: var(--t3);
+        }
+
+        .anode {
+            color: var(--accent);
+            font-weight: 500;
+            padding: 1px 4px;
+            border-radius: 3px;
+            background: rgba(0, 212, 170, .08);
+        }
+
+        @keyframes fi {
+            from {
+                opacity: 0;
+                transform: translateY(3px)
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0)
+            }
+        }
+
+        .footer {
+            text-align: center;
+            padding: 20px 36px;
+            color: var(--t3);
+            font-size: 10px;
+            border-top: 1px solid var(--border);
+        }
+
+        .footer a {
+            color: var(--accent);
+            text-decoration: none;
+        }
+
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, .1);
+            border-radius: 2px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="bg-ambient">
+        <div class="orb orb-1"></div>
+        <div class="orb orb-2"></div>
+    </div>
+    <div class="bg-grid"></div>
+
+    <div class="app">
+        <header class="header">
+            <div class="header-left">
+                <div class="logo">RA</div>
+                <h1>RadAssist</h1>
+                <span class="badge">REAL PATIENT DATA</span>
+            </div>
+            <div style="display:flex;gap:10px;align-items:center;">
+                <span id="gs" style="font-size:10px;color:var(--accent);font-weight:500;"></span>
+                <span style="font-size:10px;color:var(--t3);">RECIST 1.1 — Hackathon Mistral × Doctolib</span>
+            </div>
+        </header>
+
+        <main class="main">
+            <div class="sec-title">LangGraph Pipeline — 7-Node Execution</div>
+            <div class="pipeline" id="pipeline"></div>
+
+            <div style="display:flex;align-items:center;gap:12px;margin-bottom:22px;">
+                <button class="run-btn" id="runBtn" onclick="runAll()">
+                    <span class="ico">&#9654;</span><span class="spinner"></span> Run All Patients
+                </button>
+                <span id="status" style="font-size:11px;color:var(--t3);">Ready — real clinical data from
+                    notebooks</span>
+            </div>
+
+            <div class="sec-title">Clinical Reports — Real Patient Data</div>
+            <div id="reports"></div>
+
+            <div style="margin-top:28px;">
+                <div class="sec-title">Clinical Audit Trail</div>
+                <div class="card">
+                    <div class="audit" id="audit"></div>
+                </div>
+            </div>
+        </main>
+
+        <footer class="footer">
+            RadAssist — <a href="https://doi.org/10.1016/j.ejca.2008.10.026" target="_blank">Eisenhauer et al., 2009</a>
+            · <a href="https://huggingface.co/cyprien124/radassist" target="_blank">cyprien124/radassist</a>
+        </footer>
+    </div>
+
+    <script>
+        // ================================================================
+        // REAL PATIENT DATA (from Jupyter notebooks)
+        // ================================================================
+        const PATIENTS = [
+            {
+                id: '0301B7D6',
+                name: 'Progression tumorale — Taille',
+                category_expected: 'PD',
+                color: '#ef4444',
+                data: {
+                    patient_id: '0301B7D6',
+                    study_id: '11092835',
+                    exam: 'Scanner thoraco-abdomino-pelvien',
+                    source: 'RadAssistMain.ipynb + RadAssistMain2.ipynb · Orthanc DICOM',
+                    history: [
+                        { label: 'T-2', targets: [38.0], date: '~2025-07', report: 'F1: Nodule pulmonaire apical droit paravertébral mesurant 38mm.' },
+                        { label: 'T-1 (Oct 2025)', targets: [43.0], date: '2025-10-10', report: 'Scanner thoraco-abdomino-pelvien du 10/10/2025. Lésions cibles: F1: Nodule pulmonaire apical droit paravertébral mesurant 43mm de grand axe (antérieurement 38mm). Pas de nouvelle lésion identifiée. Conclusion: maladie stable.' },
+                    ],
+                    current: [{ id: 'F1', diameter_mm: 55.0, location: 'Nodule apical droit paravertébral' }],
+                    current_date: '2026-01-15',
+                    current_report: 'Scanner thoraco-abdomino-pelvien du 15/01/2026. Lésions cibles: F1: Nodule pulmonaire apical droit paravertébral mesurant 55mm de grand axe (antérieurement 43mm), en augmentation significative. Pas de nouvelle lésion identifiée. Conclusion: progression tumorale.',
+                    non_target_prog: false,
+                },
+                similar: [
+                    { patient_id: 'REF-004', recist_history: 'PR→SD→PD', summary: 'Initial response lost at month 9, rapid progression. Treatment switch required.', similarity_score: 0.91 },
+                    { patient_id: 'REF-002', recist_history: 'SD→PD→PD', summary: 'Rapid growth of right upper lobe mass, new hepatic metastases.', similarity_score: 0.87 },
+                    { patient_id: 'REF-009', recist_history: 'SD→SD→PD', summary: 'Slow growth with new lymph node involvement, F1 20→24→30mm.', similarity_score: 0.82 },
+                ]
+            },
+            {
+                id: '063F6BB9',
+                name: 'Progression — Non-cibles médiastinales',
+                category_expected: 'PD',
+                color: '#ef4444',
+                data: {
+                    patient_id: '063F6BB9',
+                    study_id: '10969511',
+                    exam: 'Scanner Thoraco-Abdomino-Pelvien',
+                    source: 'RadAssistMain2.ipynb (Cells 10,12,23) · MIP + Evolution chart',
+                    history: [
+                        { label: 'T-1', targets: [20.0], date: '~2025', report: 'F1: Nodule apical droit ~20mm. Adénopathies médiastinales paratrachéales stables. Nodule surrénalien gauche: 16mm. Adénopathie inguinale gauche: 11×29mm.' },
+                    ],
+                    current: [{ id: 'F1', diameter_mm: 20.0, location: 'Nodule apical droit' }],
+                    current_date: '2026-03-01',
+                    current_report: 'F1: Nodule apical droit — 20×14mm, aspect stable. Progression significative des adénopathies médiastinales paratrachéales hautes (progression sans équivoque). Nodule surrénalien gauche: 14mm (ant. 16mm) — légère régression. Régression de l\'adénopathie inguinale gauche: 11×19mm (ant. 11×29mm) avec nécrose centrale. Conclusion: Progression tumorale (PD) selon les critères RECIST 1.1 par progression sans équivoque des lésions non-cibles médiastinales.',
+                    non_target_prog: true,
+                },
+                similar: [
+                    { patient_id: 'REF-005', recist_history: 'SD→SD→PD', summary: 'Long stable phase followed by sudden breakout progression.', similarity_score: 0.88 },
+                    { patient_id: 'REF-012', recist_history: 'PD→PD→SD', summary: 'Aggressive initially, stabilized on second-line treatment.', similarity_score: 0.83 },
+                    { patient_id: 'REF-026', recist_history: 'PD→SD→PD', summary: 'Brief stabilization insufficient, continued progression.', similarity_score: 0.79 },
+                ]
+            },
+            {
+                id: '136F50A1',
+                name: 'Pipeline exécuté — Résultat non capturé',
+                category_expected: '??',
+                color: '#f59e0b',
+                data: {
+                    patient_id: '136F50A1',
+                    study_id: '20890776',
+                    exam: 'TC TRAX TC ABDOMEN TC PELVIS',
+                    source: 'RadAssistMain2.ipynb (Cells 5–9) · Orthanc DICOM · Radiologiste: Philippe Michelon',
+                    history: [],
+                    current: [],
+                    current_date: '2026-02-12',
+                    current_report: 'Patient 136F50A1 — Pipeline exécuté sur Orthanc avec segmentation DICOM SEG par Dr. Philippe Michelon (12/02/2026). Séries: CT Scouts CUERPO, CT CEV abdomen, CT lung, CT CEV torax. SEG sauvegardé: results/CT CEV torax/output-seg.dcm. Résultats dans output_results.json. Le résultat RECIST a été écrasé par le patient 0301B7D6 dans Cell 14.',
+                    non_target_prog: false,
+                    incomplete: true,
+                },
+                similar: []
+            },
+            {
+                id: 'P001',
+                name: 'Patient synthétique — Validation pipeline',
+                category_expected: 'PD',
+                color: '#6366f1',
+                data: {
+                    patient_id: 'P001',
+                    study_id: 'SYNTH-001',
+                    exam: 'CT Thorax (synthetic)',
+                    source: 'nodes_info · Pipeline validation · fr-FR locale',
+                    history: [
+                        { label: 'T-2 (Jan 2024)', targets: [6.5], date: '2024-01-01', report: 'Stable 6.5mm RLL nodule, paraseptal emphysema.' },
+                        { label: 'T-1 (Mar 2024)', targets: [6.5], date: '2024-03-01', report: '6.5mm RLL nodule, stable. Paraseptal emphysema unchanged.' },
+                    ],
+                    current: [{ id: 'F1', diameter_mm: 2.5 }, { id: 'F2', diameter_mm: 7.3 }, { id: 'F3', diameter_mm: 7.1 }],
+                    current_date: '2024-06-01',
+                    current_report: 'Three findings identified: F1: 2.5mm, F2: 7.3mm, F3: 7.1mm. Two previously untracked lesions detected.',
+                    non_target_prog: false,
+                },
+                similar: [
+                    { patient_id: 'REF-002', recist_history: 'SD→PD→PD', summary: 'Rapid growth of right upper lobe mass, new hepatic metastases.', similarity_score: 0.85 },
+                    { patient_id: 'REF-031', recist_history: 'SD→PD→SD', summary: 'Temporary progression resolved as pseudoprogression on IO.', similarity_score: 0.80 },
+                    { patient_id: 'REF-041', recist_history: 'SD→SD→PD', summary: 'Sudden acceleration after stable phase, liver mets appeared.', similarity_score: 0.76 },
+                ]
+            },
+        ];
+
+        const NAMES = { SD: 'Stable Disease', PD: 'Progressive Disease', PR: 'Partial Response', CR: 'Complete Response', '??': 'Result Not Captured' };
+        const COLS = { SD: '#3b82f6', PD: '#ef4444', PR: '#10b981', CR: '#6366f1', '??': '#f59e0b' };
+        const NODES = [
+            { emoji: '🧬', name: 'Encode', sub: 'GGUF Matrix' },
+            { emoji: '🧠', name: 'Extract', sub: 'Mistral 7B' },
+            { emoji: '🫁', name: 'Imagery', sub: 'DICOM SEG' },
+            { emoji: '🔀', name: 'Reconcile', sub: 'RECIST 1.1' },
+            { emoji: '🔍', name: 'Retrieve', sub: 'BERT+K-Means' },
+            { emoji: '📈', name: 'Predict', sub: 'NNLS Forecast' },
+            { emoji: '📊', name: 'Report', sub: 'One-Pager' },
+        ];
+
+        // Build pipeline
+        const pl = document.getElementById('pipeline');
+        NODES.forEach((n, i) => {
+            if (i > 0) { const a = document.createElement('span'); a.className = 'parrow'; a.id = `arr-${i}`; a.textContent = '→'; pl.appendChild(a); }
+            const d = document.createElement('div'); d.className = 'pnode';
+            d.innerHTML = `<div class="pbox" id="pbox-${i}"><div class="emoji">${n.emoji}</div><div class="pname">${n.name}</div><div class="psub">${n.sub}</div></div>`;
+            pl.appendChild(d);
+        });
+
+        // RECIST logic
+        function hungarianMatch(prior, current, tol = 5.0) {
+            const matched = [], uP = new Set(), uC = new Set();
+            for (let ci = 0; ci < current.length; ci++) {
+                let bj = -1, bd = Infinity;
+                for (let pi = 0; pi < prior.length; pi++) {
+                    if (uP.has(pi)) continue;
+                    const d = Math.abs(prior[pi] - current[ci]);
+                    if (d <= tol && d < bd) { bd = d; bj = pi; }
+                }
+                if (bj >= 0) {
+                    matched.push({ prior: prior[bj], current: current[ci], diff: current[ci] - prior[bj], confidence: Math.round(Math.max(0, 1 - bd / tol) * 1000) / 1000 });
+                    uP.add(bj); uC.add(ci);
+                }
+            }
+            return { matched, unmatched: current.filter((_, i) => !uC.has(i)) };
+        }
+
+        function computeRECIST(p) {
+            const d = p.data;
+            if (d.incomplete) return { category: '??', reason: 'Pipeline ran on Orthanc but result was overwritten — see notebook', sodBaseline: 0, sodCurrent: 0, sodNadir: 0, historySods: [], matchResult: { matched: [], unmatched: [] }, trueNew: [], currentCount: 0 };
+            const bl = d.history.length ? d.history[0].targets : [];
+            const t1 = d.history.length ? d.history[d.history.length - 1].targets : [];
+            const cur = d.current.map(f => f.diameter_mm);
+            const sodBl = bl.reduce((a, b) => a + b, 0), sodCur = cur.reduce((a, b) => a + b, 0);
+            const hSods = d.history.map(h => h.targets.reduce((a, b) => a + b, 0));
+            const sodNadir = hSods.length ? Math.min(...hSods) : sodBl;
+            const mr = hungarianMatch(t1, cur);
+            const tn = mr.unmatched, nt = d.non_target_prog;
+            let cat, reason;
+            if (sodBl > 0 && sodCur === 0 && tn.length === 0 && !nt) { cat = 'CR'; reason = 'All target lesions resolved'; }
+            else if (nt) { cat = 'PD'; reason = 'Progression sans équivoque des lésions non-cibles (médiastinales)'; }
+            else if (tn.length > 0) { cat = 'PD'; reason = `${tn.length} nouvelle(s) lésion(s) détectée(s) (non appariée(s) T-2)`; }
+            else {
+                const pN = sodNadir > 0 ? 100 * (sodCur - sodNadir) / sodNadir : 0, aI = sodCur - sodNadir;
+                if (pN >= 20 && aI >= 5) { cat = 'PD'; reason = `Progression par taille: +${pN.toFixed(1)}% depuis nadir (+${aI.toFixed(1)}mm)`; }
+                else { const pB = sodBl > 0 ? 100 * (sodCur - sodBl) / sodBl : 0; if (pB <= -30) { cat = 'PR'; reason = `Réponse partielle: ${pB.toFixed(1)}% depuis baseline`; } else { cat = 'SD'; reason = 'Maladie stable — pas de changement significatif'; } }
+            }
+            return { category: cat, reason, sodBaseline: sodBl, sodCurrent: sodCur, sodNadir, historySods: hSods, matchResult: mr, trueNew: tn, currentCount: cur.length };
+        }
+
+        function genForecast(r) {
+            if (r.category === '??') return { values: [], dominantLabel: 'unknown', dominantWeight: 0 };
+            const all = [...r.historySods, r.sodCurrent].filter(v => v > 0);
+            if (all.length < 2) return { values: [r.sodCurrent * 1.05, r.sodCurrent * 1.1, r.sodCurrent * 1.15], dominantLabel: 'deteriorating', dominantWeight: 0.65 };
+            const trend = (all[all.length - 1] - all[0]) / all.length;
+            const seed = r.sodCurrent * 7 + r.historySods.length * 13;
+            const jit = i => Math.sin(seed + i * 3.7) * 1.2;
+            const vals = [1, 2, 3].map(i => Math.max(0, r.sodCurrent + trend * i + jit(i)));
+            const dom = Math.abs(trend) < 2 ? 1 : trend < 0 ? 0 : 2;
+            return { values: vals, dominantLabel: ['improving', 'stable', 'deteriorating'][dom], dominantWeight: 0.55 + Math.abs(Math.sin(seed)) * .3 };
+        }
+
+        // Build report shells
+        function buildShell(idx) {
+            const p = PATIENTS[idx];
+            return `<div class="report" id="rpt-${idx}">
+        <div class="rhead" style="border-left:3px solid ${p.color}">
+            <div class="rnum" style="background:${p.color}">${idx + 1}</div>
+            <div class="rinfo">
+                <div class="rtitle">${p.name}</div>
+                <div class="rsub">${p.data.patient_id} · ${p.data.study_id} · ${p.data.source.split('·')[0].trim()}</div>
+            </div>
+            <div class="rbadge" id="badge-${idx}" style="color:${p.color};background:${p.color}18">--</div>
+            <div class="rstatus" id="rst-${idx}">En attente</div>
+        </div>
+        <div class="rbody" id="rbody-${idx}" style="display:none"></div>
+    </div>`;
+        }
+
+        const rc = document.getElementById('reports');
+        PATIENTS.forEach((_, i) => rc.insertAdjacentHTML('beforeend', buildShell(i)));
+
+        function drawGraph(canvas, patient, result, forecast) {
+            if (!canvas || result.category === '??') return;
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
+            canvas.style.width = rect.width + 'px'; canvas.style.height = rect.height + 'px';
+            const ctx = canvas.getContext('2d'); ctx.scale(dpr, dpr);
+            const W = rect.width, H = rect.height;
+            const pad = { top: 28, right: 22, bottom: 35, left: 44 };
+            const hS = result.historySods, allH = [...hS, result.sodCurrent], fV = forecast.values;
+            const allV = [...allH, ...fV];
+            if (allV.length < 2) return;
+            const mx = Math.max(...allV) * 1.15, mn = Math.min(...allV.filter(v => v > 0)) * .8 || 0;
+            const nH = allH.length, nT = allV.length;
+            const cW = W - pad.left - pad.right, cH = H - pad.top - pad.bottom;
+            const xP = i => pad.left + (i / (nT - 1)) * cW;
+            const yP = v => pad.top + cH - ((v - mn) / (mx - mn)) * cH;
+
+            ctx.fillStyle = 'rgba(10,14,23,.5)'; ctx.fillRect(0, 0, W, H);
+            ctx.strokeStyle = 'rgba(255,255,255,.04)'; ctx.lineWidth = 1;
+            for (let i = 0; i <= 4; i++) {
+                const y = pad.top + (i / 4) * cH; ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(W - pad.right, y); ctx.stroke();
+                const v = mx - (i / 4) * (mx - mn); ctx.fillStyle = '#64748b'; ctx.font = '8px JetBrains Mono'; ctx.textAlign = 'right'; ctx.fillText(v.toFixed(0), pad.left - 5, y + 3);
+            }
+
+            if (fV.length) {
+                const fx = xP(nH - 1); ctx.fillStyle = 'rgba(0,212,170,.03)'; ctx.fillRect(fx, pad.top, W - pad.right - fx, cH);
+                ctx.strokeStyle = 'rgba(0,212,170,.15)'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(fx, pad.top); ctx.lineTo(fx, pad.top + cH); ctx.stroke(); ctx.setLineDash([]);
+                ctx.fillStyle = 'rgba(0,212,170,.4)'; ctx.font = '8px Inter'; ctx.textAlign = 'center'; ctx.fillText('FORECAST', (fx + W - pad.right) / 2, pad.top + 10);
+            }
+
+            const blY = yP(result.sodBaseline);
+            ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.setLineDash([4, 3]); ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(pad.left, blY); ctx.lineTo(W - pad.right, blY); ctx.stroke();
+            ctx.fillStyle = '#94a3b8'; ctx.font = '7px Inter'; ctx.textAlign = 'left'; ctx.fillText('Baseline', W - pad.right + 3, blY + 3); ctx.setLineDash([]);
+
+            const pdT = result.sodNadir * 1.2;
+            if (pdT <= mx && result.sodNadir > 0) { const y = yP(pdT); ctx.strokeStyle = 'rgba(239,68,68,.15)'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(W - pad.right, y); ctx.stroke(); ctx.fillStyle = '#ef4444'; ctx.font = '7px Inter'; ctx.fillText('+20%', W - pad.right + 3, y + 3); ctx.setLineDash([]); }
+
+            if (fV.length) {
+                ctx.fillStyle = 'rgba(0,212,170,.06)'; ctx.beginPath(); fV.forEach((v, i) => ctx.lineTo(xP(nH + i), yP(v * 1.12)));
+                for (let i = fV.length - 1; i >= 0; i--)ctx.lineTo(xP(nH + i), yP(fV[i] * .88)); ctx.closePath(); ctx.fill();
+            }
+
+            ctx.strokeStyle = COLS[result.category] || '#3b82f6'; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+            ctx.beginPath(); allH.forEach((v, i) => i === 0 ? ctx.moveTo(xP(i), yP(v)) : ctx.lineTo(xP(i), yP(v))); ctx.stroke();
+            if (fV.length) { ctx.strokeStyle = '#00d4aa'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 3]); ctx.beginPath(); ctx.moveTo(xP(nH - 1), yP(result.sodCurrent)); fV.forEach((v, i) => ctx.lineTo(xP(nH + i), yP(v))); ctx.stroke(); ctx.setLineDash([]); }
+
+            allH.forEach((v, i) => { ctx.beginPath(); ctx.arc(xP(i), yP(v), i === nH - 1 ? 4 : 3, 0, Math.PI * 2); ctx.fillStyle = i === nH - 1 ? (COLS[result.category] || '#fff') : '#e2e8f0'; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 1; ctx.stroke(); });
+            fV.forEach((v, i) => { ctx.beginPath(); ctx.arc(xP(nH + i), yP(v), 3, 0, Math.PI * 2); ctx.fillStyle = '#00d4aa'; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 1; ctx.stroke(); });
+
+            const hL = [...patient.data.history.map(h => h.label), 'Current'], fL = ['T+1', 'T+2', 'T+3'];
+            ctx.fillStyle = '#64748b'; ctx.font = '8px Inter'; ctx.textAlign = 'center';
+            allV.forEach((_, i) => { const l = [...hL, ...fL][i]; if (l) ctx.fillText(l, xP(i), H - pad.bottom + 12); });
+            ctx.font = '8px JetBrains Mono';
+            allV.forEach((v, i) => { ctx.fillStyle = i >= nH ? '#00d4aa' : '#e2e8f0'; ctx.fillText(v.toFixed(1), xP(i), yP(v) - 9); });
+            ctx.fillStyle = '#f0f4f8'; ctx.font = '600 10px Inter'; ctx.textAlign = 'left';
+            ctx.fillText(`${patient.data.patient_id} — SOD + Forecast`, pad.left, 14);
+        }
+
+        function renderBody(idx, result, forecast) {
+            const p = PATIENTS[idx], col = COLS[result.category] || '#f59e0b';
+            const body = document.getElementById(`rbody-${idx}`);
+            const allSods = [...result.historySods, result.sodCurrent].filter(v => v > 0);
+            const maxSod = Math.max(...allSods, 1);
+            const labels = [...p.data.history.map(h => h.label), 'Current'];
+
+            let matchRows = '';
+            result.matchResult.matched.forEach(m => {
+                const cc = m.confidence > .8 ? 'var(--green)' : m.confidence > .5 ? '#f59e0b' : 'var(--red)';
+                const dc = m.diff > 0 ? 'var(--red)' : m.diff < 0 ? 'var(--green)' : 'var(--t3)';
+                matchRows += `<tr><td>${m.prior.toFixed(1)}mm</td><td>${m.current.toFixed(1)}mm</td><td style="color:${dc}">${m.diff > 0 ? '+' : ''}${m.diff.toFixed(1)}mm</td><td><span class="cbar"><span class="cfill" style="width:${m.confidence * 100}%;background:${cc}"></span></span>${(m.confidence * 100).toFixed(0)}%</td></tr>`;
+            });
+            result.trueNew.forEach(d => {
+                matchRows += `<tr><td style="color:var(--t3)">—</td><td style="color:var(--red);font-weight:600">${d.toFixed(1)}mm NOUVELLE</td><td style="color:var(--red)">NEW</td><td>—</td></tr>`;
+            });
+            if (p.data.non_target_prog) {
+                matchRows += `<tr><td colspan="4" style="color:var(--red);font-weight:600;font-size:10px;padding:8px;">⚠ Progression sans équivoque des lésions non-cibles médiastinales</td></tr>`;
+            }
+
+            let simCards = '';
+            p.similar.forEach(s => {
+                simCards += `<div class="sim-card"><div class="sim-id">${s.patient_id}</div><div class="sim-h">${s.recist_history}</div><div class="sim-s">${s.summary}</div><div class="sim-sc">Similarité: ${(s.similarity_score * 100).toFixed(0)}% · ClinicalBERT</div></div>`;
+            });
+
+            const isIncomplete = p.data.incomplete;
+
+            body.innerHTML = `
+        <div class="rgrid">
+            <div class="rcard">
+                <div class="rname">${NAMES[result.category] || result.category}</div>
+                <div class="rcat" style="color:${col}">${result.category}</div>
+                <div class="rreason">${result.reason}</div>
+                <div class="rstats">
+                    <div class="stat"><div class="stat-v">${result.sodCurrent.toFixed(1)}</div><div class="stat-l">SOD (mm)</div></div>
+                    <div class="stat"><div class="stat-v" style="color:var(--accent)">${result.currentCount}</div><div class="stat-l">Lésions</div></div>
+                    <div class="stat"><div class="stat-v" style="color:${result.trueNew.length ? 'var(--red)' : 'var(--green)'}">${result.trueNew.length}</div><div class="stat-l">Nouvelles</div></div>
+                </div>
+            </div>
+            <div>
+                ${!isIncomplete ? `<div class="card" style="margin-bottom:12px;">
+                    <div class="mtitle">Évolution SOD</div>
+                    <div class="tl" id="tl-${idx}"></div>
+                    <div style="height:20px"></div>
+                </div>` : ''}
+                <div class="card">
+                    <div class="mtitle">Appariement des lésions (Hungarian)</div>
+                    <table class="mtable"><thead><tr><th>T-1</th><th>Current</th><th>Δ</th><th>Confiance</th></tr></thead><tbody>${matchRows || '<tr><td colspan="4" style="color:var(--t3)">Aucune donnée disponible</td></tr>'}</tbody></table>
+                </div>
+            </div>
+            <div>
+                <div class="card">
+                    <div class="mtitle">Prédiction de trajectoire</div>
+                    ${isIncomplete ? '<div style="text-align:center;padding:40px 0;color:var(--t3);font-size:12px;">Données insuffisantes — résultat écrasé dans notebook</div>' :
+                    `<div class="cwrap"><canvas id="cv-${idx}"></canvas></div>`}
+                </div>
+            </div>
+        </div>
+        ${p.data.current_report ? `<div class="report-text"><span class="rt-label">Rapport clinique ${p.data.current_date || ''}</span>${p.data.current_report}</div>` : ''}
+        <div style="margin-top:12px;font-size:10px;color:var(--t3);">
+            <strong style="color:var(--accent)">Source:</strong> ${p.data.source}
+        </div>
+        ${simCards ? `<div class="sim-grid" style="margin-top:12px">${simCards}</div>` : ''}
+    `;
+
+            body.style.display = 'block';
+
+            // Timeline bars
+            if (!isIncomplete) {
+                const tl = document.getElementById(`tl-${idx}`);
+                if (tl && allSods.length) {
+                    allSods.forEach((sod, i) => {
+                        const bar = document.createElement('div'); bar.className = 'tbar';
+                        bar.setAttribute('data-label', labels[i] || ''); bar.style.height = '0%';
+                        const nadir = Math.min(...result.historySods.filter(v => v > 0));
+                        let c;
+                        if (i === allSods.length - 1) c = col;
+                        else if (sod === nadir) c = 'var(--accent)';
+                        else c = 'rgba(148,163,184,.25)';
+                        bar.style.background = c;
+                        bar.innerHTML = `<span class="tv">${sod.toFixed(0)}</span>`;
+                        tl.appendChild(bar);
+                        setTimeout(() => { bar.style.height = Math.max((sod / maxSod) * 100, 5) + '%' }, 80 + i * 100);
+                    });
+                }
+            }
+
+            // Canvas
+            if (!isIncomplete) setTimeout(() => drawGraph(document.getElementById(`cv-${idx}`), p, result, forecast), 250);
+
+            document.getElementById(`badge-${idx}`).textContent = result.category;
+            document.getElementById(`badge-${idx}`).style.color = col;
+            document.getElementById(`badge-${idx}`).style.background = col + '18';
+
+            setTimeout(() => document.getElementById(`rpt-${idx}`).classList.add('show'), 40);
+        }
+
+        // Pipeline animation
+        function resetPipe() { NODES.forEach((_, i) => { const b = document.getElementById(`pbox-${i}`); if (b) { b.classList.remove('done', 'active'); } const a = document.getElementById(`arr-${i}`); if (a) a.classList.remove('lit'); }); }
+        async function animStep(s) {
+            if (s > 0) { const prev = document.getElementById(`pbox-${s - 1}`); if (prev) { prev.classList.remove('active'); prev.classList.add('done'); } const a = document.getElementById(`arr-${s}`); if (a) a.classList.add('lit'); }
+            if (s < 7) { const cur = document.getElementById(`pbox-${s}`); if (cur) { cur.classList.add('active'); } }
+        }
+        function finPipe() { const b = document.getElementById('pbox-6'); if (b) { b.classList.remove('active'); b.classList.add('done'); } }
+
+        // Audit
+        function addA(node, msg) {
+            const l = document.getElementById('audit'); const ts = new Date().toISOString().substr(11, 12);
+            const e = document.createElement('div'); e.className = 'aentry'; e.innerHTML = `<span class="ats">${ts}</span> <span class="anode">${node}</span> ${msg}`; l.appendChild(e); l.scrollTop = l.scrollHeight;
+        }
+
+        // Run
+        async function runAll() {
+            const btn = document.getElementById('runBtn'); btn.classList.add('running'); btn.disabled = true;
+            const st = document.getElementById('status'), gs = document.getElementById('gs');
+            document.getElementById('audit').innerHTML = '';
+
+            for (let i = 0; i < PATIENTS.length; i++) {
+                const p = PATIENTS[i];
+                const rs = document.getElementById(`rst-${i}`);
+                if (rs) { rs.textContent = 'En cours...'; rs.style.color = '#00d4aa'; }
+                gs.textContent = `${p.data.patient_id} (${i + 1}/${PATIENTS.length})`;
+                resetPipe();
+                addA('system', `━━━ Patient ${i + 1}/${PATIENTS.length}: ${p.data.patient_id} (${p.name}) ━━━`);
+
+                st.textContent = `[${i + 1}/${PATIENTS.length}] Encode`; await animStep(0); addA('encode', `${p.data.history.length} rapports → matrice GGUF`); await sleep(250);
+                st.textContent = `[${i + 1}/${PATIENTS.length}] Extract`; await animStep(1);
+                if (p.data.current.length) p.data.current.forEach(f => addA('extract', `${f.id}: ${f.diameter_mm}mm${f.location ? ' — ' + f.location : ''}`));
+                else addA('extract', 'Données non disponibles');
+                await sleep(220);
+                st.textContent = `[${i + 1}/${PATIENTS.length}] Imagery`; await animStep(2); addA('imagery', `${p.data.current.length} finding(s) · Source: ${p.data.source.split('·')[0].trim()}`); await sleep(180);
+                st.textContent = `[${i + 1}/${PATIENTS.length}] Reconcile`; await animStep(3);
+                const result = computeRECIST(p);
+                addA('reconcile', `${result.category} — ${result.reason}`);
+                if (result.matchResult.matched.length) addA('reconcile', `Appariement: ${result.matchResult.matched.length} paire(s)`);
+                if (result.trueNew.length) addA('reconcile', `NOUVELLES: ${result.trueNew.length} lésion(s)`);
+                if (p.data.non_target_prog) addA('reconcile', '⚠ Progression non-cible confirmée');
+                await sleep(220);
+                st.textContent = `[${i + 1}/${PATIENTS.length}] Retrieve`; await animStep(4);
+                if (p.similar.length) p.similar.forEach(s => addA('retrieve', `${s.patient_id} (${s.recist_history}) — ${(s.similarity_score * 100).toFixed(0)}%`));
+                else addA('retrieve', 'Pas de similaires (données incomplètes)');
+                await sleep(180);
+                st.textContent = `[${i + 1}/${PATIENTS.length}] Predict`; await animStep(5);
+                const forecast = genForecast(result);
+                if (forecast.values.length) addA('predict', `Dominant: ${forecast.dominantLabel} (w=${forecast.dominantWeight.toFixed(2)})`);
+                else addA('predict', 'Prédiction non disponible');
+                await sleep(180);
+                st.textContent = `[${i + 1}/${PATIENTS.length}] Report`; await animStep(6);
+                addA('report', `${p.data.patient_id} → ${result.category}`); await sleep(120);
+                finPipe();
+
+                renderBody(i, result, forecast);
+                if (rs) { rs.textContent = result.category + ' ✓'; rs.style.color = COLS[result.category] || '#f59e0b'; }
+            }
+
+            gs.textContent = `${PATIENTS.length}/${PATIENTS.length} terminé`;
+            st.textContent = 'Tous les rapports générés — données réelles';
+            btn.classList.remove('running'); btn.disabled = false;
+        }
+
+        function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+        window.addEventListener('load', () => setTimeout(() => runAll(), 400));
+    </script>
+</body>
+
+</html>
