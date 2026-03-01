@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pip install python-dotenv pydantic)",
+      "Bash(python -m pytest tests/ -v)",
+      "Bash(pip install pytest)",
+      "Bash(where python)",
+      "Bash(pip install pytest python-dotenv)",
+      "Bash(\"C:/Users/david/AppData/Local/Programs/Python/Python311/python.exe\" -m pip install pytest python-dotenv)",
+      "Bash(conda run -n myenv python -m pytest tests/ -v)",
+      "Bash(\"C:/Users/david/Downloads/James/VS/Anaconda/envs/myenv/python.exe\" -m pytest tests/ -v)"
+    ]
+  }
+}

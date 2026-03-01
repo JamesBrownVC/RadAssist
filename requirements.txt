@@ -1,0 +1,31 @@
+# Core medical imaging
+pydicom>=3.0
+SimpleITK>=2.5
+nibabel>=5.3
+monai>=1.5
+opencv-python>=4.10
+scikit-image>=0.26
+dicom2nifti
+pynetdicom>=3.0
+
+# Data processing
+pandas>=2.0
+msoffcrypto-tool
+
+# AI / LLM
+langchain-openai>=0.3
+langgraph>=0.2
+pydantic>=2.0
+
+# HTTP
+requests>=2.31
+
+# Visualization
+matplotlib>=3.8
+plotly>=5.0
+
+# Configuration
+python-dotenv>=1.0
+
+# Testing (dev)
+pytest>=8.0
