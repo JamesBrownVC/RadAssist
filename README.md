@@ -16,18 +16,27 @@ RadAssist connects to an Orthanc DICOM server, retrieves patient imaging history
 
 ```
 RadAssist/
-├── radassist/              # Python package
+├── radassist/              # Python package — RECIST pipeline
 │   ├── __init__.py
+│   ├── api.py              # FastAPI REST endpoints
 │   ├── config.py           # Environment-based configuration
 │   ├── constants.py        # RECIST thresholds & named constants
 │   ├── extraction.py       # DICOM SEG parsing & Excel report lookup
 │   ├── graph.py            # LangGraph pipeline (nodes + builder)
 │   ├── orthanc.py          # Orthanc REST API client
 │   ├── recist.py           # RECIST 1.1 classification logic
+│   ├── report_to_matrix.py # LLM report → matrix converter (placeholder)
 │   └── schemas.py          # Pydantic models & TypedDict state
+├── radprediction/          # Patient trajectory prediction
+│   ├── __init__.py
+│   ├── trajectory_predictor.py  # NNLS archetype decomposition + forecasting
+│   ├── test_trajectory.py       # 17 standalone tests
+│   └── generate_plot.py         # Publication-quality visualizations
 ├── tests/
 │   ├── test_recist.py      # Unit tests for classification & matching
-│   └── test_extraction.py  # Unit tests for parsing
+│   ├── test_extraction.py  # Unit tests for parsing
+│   └── test_prediction.py  # Integration tests for trajectory prediction
+├── demo/                   # Interactive demo (Node.js + Express)
 ├── RadAssistMain.ipynb     # Interactive notebook (uses the package)
 ├── .env.example            # Template for secrets
 ├── requirements.txt        # Python dependencies
@@ -102,6 +111,33 @@ Evaluation order (first matching rule wins):
 | 3 | **PD** | >= 20% SOD increase from nadir AND >= 5mm absolute increase |
 | 4 | **PR** (Partial Response) | >= 30% SOD decrease from baseline |
 | 5 | **SD** (Stable Disease) | None of the above |
+
+## Trajectory Prediction
+
+The `radprediction` module predicts a patient's future clinical state by modeling their history as a dynamic linear combination of reference patient profiles (archetypes) using **Non-Negative Least Squares (NNLS)**:
+
+1. **Fit** — learns time-varying weights β for each reference profile
+2. **Forecast** — projects β into the future via linear regression or exponential smoothing
+3. **Reconstruct** — multiplies forecasted β by known reference futures
+4. **Uncertainty** — bootstrap confidence intervals on predictions and weights
+
+```python
+from radprediction import PatientTrajectoryPredictor
+
+predictor = PatientTrajectoryPredictor(normalize_weights=True)
+A_hat = predictor.fit_predict(A, X_profiles, H=5)
+```
+
+### API Endpoints
+
+| Method | Path | Status | Description |
+|--------|------|--------|-------------|
+| POST | `/predict` | ✅ Live | Predict from pre-built matrices |
+| POST | `/predict/from-reports` | 🔜 Placeholder | Predict directly from clinical reports (awaiting fine-tuned LLM) |
+
+### Report → Matrix Pipeline (Coming Soon)
+
+The `radassist.report_to_matrix` module will house a fine-tuned LLM that converts free-text clinical reports into structured numerical matrices, bridging the gap between raw reports and the trajectory predictor. Use `generate_synthetic_matrix()` for testing in the meantime.
 
 ## License
 
