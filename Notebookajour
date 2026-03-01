@@ -1,0 +1,1015 @@
+# %% [markdown]
+# ---
+# ## &nbsp; Librairies médicales
+# Vérifie que toutes les librairies d'imagerie médicale sont bien installées.
+
+# %%
+import importlib
+
+libs = [
+    ("pydicom",    "pydicom"),
+    ("SimpleITK",  "SimpleITK"),
+    ("nibabel",    "nibabel"),
+    ("monai",      "monai"),
+    ("cv2",        "opencv-python"),
+    ("skimage",    "scikit-image"),
+    ("dicom2nifti","dicom2nifti"),
+    ("pynetdicom", "pynetdicom"),
+    ("pandas",     "pandas"),
+    ("matplotlib", "matplotlib"),
+    ("plotly",     "plotly"),
+]
+
+print("─" * 40)
+all_ok = True
+for mod, label in libs:
+    try:
+        m = importlib.import_module(mod)
+        ver = getattr(m, "__version__", "✓")
+        print(f"  {'✅':<3} {label:<20} {ver}")
+    except ImportError:
+        print(f"  {'❌':<3} {label:<20} NON INSTALLÉ")
+        all_ok = False
+print("─" * 40)
+print("  Toutes les librairies sont OK ✓" if all_ok else "  ⚠️  Des librairies manquent — contacter les organisateurs")
+
+# %% [markdown]
+# ---
+# ## &nbsp; Connexion à Orthanc
+# 
+# | Champ | Valeur |
+# |-------|--------|
+# | URL interne | `http://10.0.1.215:8042` |
+# | URL publique | `https://orthanc.unboxed-2026.ovh` |
+# | Utilisateur | `unboxed` |
+# | Mot de passe | `unboxed2026` |
+# | AET DICOM | `UNBOXED` · Port `4242` |
+
+# %%
+import requests
+
+ORTHANC = "http://10.0.1.215:8042"
+AUTH    = ("unboxed", "unboxed2026")
+
+print("─" * 50)
+try:
+    r = requests.get(f"{ORTHANC}/system", auth=AUTH, timeout=5)
+    if r.status_code == 200:
+        info = r.json()
+        print(f"  ✅ Orthanc connecté")
+        print(f"  Version     : {info['Version']}")
+        print(f"  AET         : {info['DicomAet']}")
+        print(f"  Storage     : {info.get('StorageSize', 'N/A')}")
+    else:
+        print(f"  ❌ Erreur HTTP {r.status_code}")
+except requests.exceptions.ConnectionError:
+    print("  ❌ Impossible de joindre Orthanc (réseau privé requis)")
+except requests.exceptions.Timeout:
+    print("  ❌ Timeout — serveur Orthanc non joignable")
+print("─" * 50)
+
+# %% [markdown]
+# ---
+# ## &nbsp; Variables globales
+# Nom de l'étude et du patient à analyser
+
+# %%
+PATIENT_ID = "136F50A1"
+STUDY_ID = "20890776"
+EXCEL_FILE = "data.xlsx"
+
+# %%
+import os
+import re
+
+# --- CONFIGURATION DES CHEMINS ---
+ROOT_INPUT = "input/PATIENTS_FOLDER"
+# Assure-toi que STUDY_ID est bien défini avant. 
+# Si tu as une erreur ici, vérifie la cellule précédente.
+try:
+    MON_ID_ETUDE = STUDY_ID 
+except NameError:
+    print("❌ Erreur: La variable globale STUDY_ID n'existe pas !")
+    MON_ID_ETUDE = "INTITULE_INCONNU"
+
+def extraire_nom_radiologue(root, p_id, s_id):
+    # On évite 'global' si possible, on retourne simplement la valeur
+    nom_trouve = "Radiologue Non Identifié"
+    
+    print(f"🔍 Recherche en cours...")
+    print(f"   📂 Racine: {root}")
+    print(f"   👤 Patient: {p_id}")
+    print(f"   📑 Study: {s_id}")
+    
+    try:
+        if not os.path.exists(root):
+            print(f"❌ Dossier racine introuvable.")
+            return nom_trouve
+
+        # 1. Dossier Patient
+        patient_path = None
+        for d in os.listdir(root):
+            if str(p_id) in d: # str() au cas où l'ID est un nombre
+                patient_path = os.path.join(root, d)
+                break
+        
+        if not patient_path:
+            print(f"⚠️ Dossier Patient '{p_id}' non trouvé.")
+            return nom_trouve
+
+        # 2. Dossier Study
+        study_path = None
+        for d in os.listdir(patient_path):
+            if str(s_id) in d:
+                study_path = os.path.join(patient_path, d)
+                print(f"✅ Dossier Study localisé: {d}")
+                break
+        
+        if not study_path:
+            print(f"⚠️ Dossier Study '{s_id}' non trouvé dans le dossier patient.")
+            return nom_trouve
+
+        # 3. Dossier "by..."
+        for d in os.listdir(study_path):
+            print(f"   ↪ Analyse dossier: {d}")
+            match = re.search(r"by\s+([A-Za-z\-]+\s+[A-Za-z\-]+)", d, re.IGNORECASE)
+            if match:
+                nom_trouve = match.group(1).strip()
+                print(f"🎯 Succès ! Radiologue trouvé: {nom_trouve}")
+                return nom_trouve
+                
+    except Exception as e:
+        print(f"💥 Erreur système: {e}")
+    
+    return nom_trouve
+
+# --- EXÉCUTION ---
+# On passe bien MON_ID_ETUDE en paramètre
+RADIOLOGUE_NAME = extraire_nom_radiologue(ROOT_INPUT, PATIENT_ID, MON_ID_ETUDE)
+print(RADIOLOGUE_NAME)
+
+# %% [markdown]
+# ---
+# ## &nbsp; Synthèse des antécédents cliniques
+# Trouve toutes les nodules à partir d'une étude
+
+# %%
+import logging
+import json
+import re
+from pathlib import Path
+from dcm_seg_nodules import extract_seg
+
+# Configuration du logging
+logging.basicConfig(level=logging.INFO, format='%(levelname)s: %(message)s')
+logger = logging.getLogger(__name__)
+
+def parse_summary(summary_text):
+    """
+    Extrait uniquement les IDs et diamètres des nodules depuis le texte brut.
+    """
+    findings = []
+    # Recherche du motif "- FindingX: diameter Y.Ymm"
+    matches = re.findall(r"- (Finding\d+): diameter ([\d.]+)mm", summary_text)
+    for name, diam in matches:
+        findings.append({
+            "id": name,
+            "diameter_mm": float(diam)
+        })
+    return findings
+
+def find_and_extract_seg(patient_id, study_name):
+    """
+    Parcourt les dossiers, extrait la segmentation et génère un JSON épuré.
+    """
+    patients_folder = Path("input/PATIENTS_FOLDER")
+    
+    # 1. Localisation des dossiers
+    patient_dir = next((f for f in patients_folder.iterdir() if f.is_dir() and f.name.startswith(patient_id)), None)
+    if not patient_dir:
+        logger.error(f"Patient {patient_id} introuvable.")
+        return
+
+    study_dir = next((f for f in patient_dir.iterdir() if f.is_dir() and f.name.startswith(study_name)), None)
+    if not study_dir:
+        logger.error(f"Étude {study_name} introuvable.")
+        return
+
+    found_data = None
+
+    # 2. Recherche récursive du premier DICOM SEG valide
+    logger.info(f"Scan en cours dans : {study_dir.name}")
+    for item in study_dir.rglob("*"):
+        if item.is_dir() and any(item.glob("*.dcm")):
+            try:
+                # extract_seg renvoie (WindowsPath, str)
+                # On utilise _ pour ignorer le chemin du fichier
+                _, summary_text = extract_seg(item)
+                
+                # 3. Construction du dictionnaire FINAL (strict)
+                found_data = {
+                    "patient_id": patient_id,
+                    "study_id": study_name,
+                    "findings": parse_summary(summary_text)
+                }
+                
+                logger.info(f"✅ Succès : Données extraites pour {item.name}")
+                break # On s'arrête dès qu'on a un résultat
+                
+            except FileNotFoundError:
+                continue # Dossier sans SEG, on continue le scan
+            except Exception as e:
+                logger.error(f"Erreur imprévue sur {item.name}: {e}")
+
+    # 4. Écriture du fichier JSON
+    if found_data:
+        output_file = Path("output_results.json")
+        with open(output_file, 'w', encoding='utf-8') as f:
+            json.dump(found_data, f, indent=2, ensure_ascii=False)
+        logger.info(f"🏁 Fichier JSON généré : {output_file.absolute()}")
+    else:
+        logger.warning("⚠️ Aucune segmentation n'a été trouvée dans cette étude.")
+
+# --- Paramètres d'exécution ---
+if __name__ == "__main__":
+    find_and_extract_seg(PATIENT_ID, STUDY_ID)
+
+# %%
+import requests
+import pandas as pd
+import msoffcrypto
+import io
+import os
+import json
+from pathlib import Path
+
+# --- CONFIGURATION ---
+ORTHANC = "http://10.0.1.215:8042"
+AUTH = ("unboxed", "unboxed2026")
+JSON_FILE = "output_results.json"
+EXCEL_PASSWORD = "Trois petits cochons"  # ⚠️ À REMPLIR
+
+def get_all_studies_from_orthanc(pid):
+    """Récupère absolument toutes les études d'un patient sur Orthanc."""
+    query = {
+        "Level": "Study",
+        "Query": {"PatientID": pid},
+        "Limit": 0 # Force Orthanc à ignorer ses limites par défaut
+    }
+    
+    r = requests.post(f"{ORTHANC}/tools/find", auth=AUTH, json=query)
+    r.raise_for_status()
+    ids = r.json()
+    
+    studies = []
+    for sid in ids:
+        info = requests.get(f"{ORTHANC}/studies/{sid}", auth=AUTH).json()
+        t = info.get("MainDicomTags", {})
+        studies.append({
+            "AccessionNumber": str(t.get("AccessionNumber", "")).strip(),
+            "Date": t.get("StudyDate", "00000000"),
+            "Heure": t.get("StudyTime", "000000"),
+            "Description": t.get("StudyDescription", "")
+        })
+    
+    # Tri du plus récent au plus ancien
+    df = pd.DataFrame(studies).sort_values(["Date", "Heure"], ascending=False).reset_index(drop=True)
+    return df
+
+def load_decrypted_excel(path, password):
+    """Déverrouille et charge le fichier Excel en mémoire."""
+    temp_file = io.BytesIO()
+    with open(path, "rb") as f:
+        file = msoffcrypto.OfficeFile(f)
+        file.load_key(password=password)
+        file.decrypt(temp_file)
+    df = pd.read_excel(temp_file)
+    # Nettoyage des colonnes
+    df.columns = df.columns.str.strip().str.replace('\n', ' ')
+    return df
+
+# --- EXÉCUTION PRINCIPALE ---
+# --- (Gardez vos fonctions get_all_studies_from_orthanc et load_decrypted_excel identiques) ---
+
+try:
+    # 1. Récupération de l'historique complet
+    print(f"🔍 Interrogation d'Orthanc pour le patient {PATIENT_ID}...")
+    df_orthanc = get_all_studies_from_orthanc(PATIENT_ID)
+    display(df_orthanc)
+
+    # 2. Identification des IDs des antécédents
+    idx = df_orthanc.index[df_orthanc['AccessionNumber'] == str(STUDY_ID)].tolist()[0]
+    acc_num_2 = df_orthanc.loc[idx + 1, 'AccessionNumber'] if len(df_orthanc) > idx + 1 else None
+    acc_num_3 = df_orthanc.loc[idx + 2, 'AccessionNumber'] if len(df_orthanc) > idx + 2 else None
+    
+    # 3. Déchiffrement de l'Excel
+    print(f"\n🔓 Déchiffrement de l'Excel...")
+    df_excel = load_decrypted_excel(EXCEL_FILE, EXCEL_PASSWORD)
+    col_acc = "AccessionNumber"
+    col_info = "Clinical information data (Pseudo reports)"
+
+    # --- FONCTION DE RECHERCHE DE RAPPORT ---
+    def get_report(acc_num):
+        if not acc_num or acc_num == "N/A": return "Non disponible"
+        mask = df_excel[col_acc].astype(str).str.strip() == str(acc_num)
+        res = df_excel[mask]
+        return res.iloc[0][col_info] if not res.empty else "Rapport introuvable"
+
+    # Extraction des textes
+    current_report = get_report(STUDY_ID)
+    penultimate_report = get_report(acc_num_3) # Le texte de l'étude N-2
+
+    # 4. Mise à jour du JSON
+    json_path = Path(JSON_FILE).absolute()
+    
+    if json_path.exists():
+        with open(json_path, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        
+        # Mise à jour des champs
+        data['latest_analysis'] = current_report
+        data['penultimate_analysis'] = penultimate_report  # <-- Nouveau champ
+        data['previous_studies'] = [acc_num_2, acc_num_3]
+        
+        with open(json_path, 'w', encoding='utf-8') as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+            f.flush()
+            os.fsync(f.fileno())
+        
+        print(f"\n✅ MISE À JOUR RÉUSSIE")
+        print(f"📝 Rapport actuel : {current_report[:50]}...")
+        print(f"📝 Rapport pénultième (N-2) : {penultimate_report[:50]}...")
+    else:
+        print(f"❌ Fichier JSON introuvable : {json_path}")
+
+except Exception as e:
+    print(f"💥 Erreur critique : {e}")
+
+# %%
+import pandas as pd
+import re
+import matplotlib.pyplot as plt
+
+def obtenir_donnees_completes_patient(nom_fichier, id_cible):
+    df = pd.read_excel(nom_fichier, header=None)
+    resultats = []
+
+    for col in range(df.shape[1]):
+        id_actuel = str(df.iloc[0, col]).strip()
+        
+        if id_actuel == id_cible:
+            # --- LIGNE 2 (Index 1) : Date ---
+            cellule_date = str(df.iloc[1, col])
+            match_date = re.search(r'\((.*?)\)', cellule_date)
+            
+            if match_date:
+                try:
+                    date_obj = pd.to_datetime(match_date.group(1))
+                    
+                    # --- EXTRACTION LIGNES 3 à 6 (Index 2 à 5) ---
+                    # On crée un dictionnaire pour cette colonne
+                    donnees_colonne = {'date': date_obj}
+                    for i, num_ligne in enumerate([3, 4, 5, 6]):
+                        val_str = str(df.iloc[num_ligne - 1, col]).replace(',', '.')
+                        donnees_colonne[f'L{num_ligne}'] = float(val_str)
+                    
+                    resultats.append(donnees_colonne)
+                except (ValueError, TypeError):
+                    continue
+
+    # Tri par date
+    resultats_tries = sorted(resultats, key=lambda x: x['date'])
+    
+    # Transformation en format dictionnaire de listes pour le graphique
+    final = {
+        'dates': [r['date'] for r in resultats_tries],
+        'L3': [r['L3'] for r in resultats_tries],
+        'L4': [r['L4'] for r in resultats_tries],
+        'L5': [r['L5'] for r in resultats_tries],
+        'L6': [r['L6'] for r in resultats_tries]
+    }
+    return final
+
+# --- Utilisation et Affichage ---
+if __name__ == "__main__":
+    # Remplacer PATIENT_ID par la valeur réelle, ex: "P001"
+    PATIENT_ID = "063F6BB9" 
+    data = obtenir_donnees_completes_patient("diametres_chronologiques.xlsx", PATIENT_ID)
+    
+    if data['dates']:
+        plt.figure(figsize=(12, 7))
+        
+        # On trace chaque ligne avec une couleur différente
+        plt.plot(data['dates'], data['L3'], marker='o', label="Ligne 3")
+        plt.plot(data['dates'], data['L4'], marker='s', label="Ligne 4")
+        plt.plot(data['dates'], data['L5'], marker='^', label="Ligne 5")
+        plt.plot(data['dates'], data['L6'], marker='x', label="Ligne 6")
+        
+        plt.xlabel("Dates")
+        plt.ylabel("Valeurs (mm)")
+        plt.title(f"Évolution Multi-Lignes pour le Patient {PATIENT_ID}")
+        plt.legend() # Ajout de la légende pour identifier les lignes
+        plt.grid(True, alpha=0.3)
+        plt.xticks(rotation=45)
+        plt.tight_layout()
+        
+        # --- ENREGISTREMENT ---
+        nom_image = f"evolution_patient_{PATIENT_ID}.png"
+        plt.savefig(nom_image, dpi=300, bbox_inches='tight')
+        print(f"✅ Graphique enregistré sous : {nom_image}")
+        
+        plt.show()
+    else:
+        print("Aucune donnée trouvée.")
+
+# %%
+import pydicom, numpy as np, matplotlib.pyplot as plt
+from matplotlib.colors import LinearSegmentedColormap
+
+def superposer_coupes_vert(path: str, methode="max"):
+    ds = pydicom.dcmread(path)
+    vol = ds.pixel_array.astype(np.float32)
+
+    if vol.ndim != 3:
+        return vol
+
+    # Calcul de la projection
+    if methode == "max":
+        img_superposee = np.max(vol, axis=0)
+    else:
+        img_superposee = np.sum(vol, axis=0)
+
+    # Création d'une colormap personnalisée : Noir -> Vert Fluo
+    # '0' sera noir, '1' sera vert
+    colors = [(0, 0, 0), (0, 1, 0)] # RGB: Noir à Vert
+    cm_vert = LinearSegmentedColormap.from_list("mon_vert", colors)
+
+    # Affichage
+    plt.figure(figsize=(8, 8), facecolor="#111")
+    
+    # On utilise notre nouvelle colormap 'cm_vert'
+    plt.imshow(img_superposee, cmap=cm_vert)
+    
+    plt.title(f"Projection ({methode.upper()}) - Visualisation Verte", color="white")
+    plt.axis("off")
+    plt.show()
+
+    return img_superposee
+
+# Test
+img_mip = superposer_coupes_vert("results/CT CEV torax/output-seg.dcm", methode="max")
+
+# %%
+import pydicom
+import numpy as np
+import matplotlib.pyplot as plt
+import os
+
+def creer_double_mip(dossier_ct, chemin_seg, nom_sortie="mip.png"):
+    # --- 1. CHARGEMENT ET MIP DU SCANNER (LA RADIO) ---
+    fichiers_ct = sorted([f for f in os.listdir(dossier_ct) if f.endswith('.dcm')])
+    
+    liste_coupes = []
+    for f in fichiers_ct:
+        ds = pydicom.dcmread(os.path.join(dossier_ct, f))
+        liste_coupes.append(ds.pixel_array)
+    
+    vol_ct = np.stack(liste_coupes)
+    mip_radio = np.max(vol_ct, axis=0).astype(np.float32)
+
+    # --- 2. CHARGEMENT ET MIP DE LA SEGMENTATION (LES ZONES) ---
+    ds_seg = pydicom.dcmread(chemin_seg)
+    vol_seg = ds_seg.pixel_array
+    mip_zones = np.max(vol_seg > 0, axis=0).astype(np.float32)
+
+    # --- 3. PRÉPARATION DU RENDU ---
+    mip_radio = np.clip(mip_radio, -1000, 500) 
+    
+    overlay_vert = np.zeros((*mip_radio.shape, 4)) # RGBA
+    overlay_vert[mip_zones > 0] = [0, 1, 0, 0.5]  # Vert avec 50% d'opacité
+
+    # --- 4. AFFICHAGE ET SAUVEGARDE ---
+    fig = plt.figure(figsize=(10, 10), facecolor='black')
+    ax = fig.add_subplot(111)
+    
+    ax.imshow(mip_radio, cmap='gray', interpolation='bicubic')
+    ax.imshow(overlay_vert, interpolation='nearest')
+    
+    ax.set_title("Vue 'Radio' (MIP CT) + Segmentation (MIP Vert)", color="white")
+    ax.axis('off')
+    
+    # --- AJOUT DE LA SAUVEGARDE ---
+    # bbox_inches='tight' permet d'enlever les bordures blanches inutiles
+    # dpi=300 assure une haute qualité d'image
+    plt.savefig(nom_sortie, bbox_inches='tight', facecolor=fig.get_facecolor(), dpi=300)
+    print(f"💾 Image enregistrée avec succès : {nom_sortie}")
+    
+    plt.show()
+
+# --- Exécution ---
+dossier_source = "input/PATIENTS_FOLDER/063F6BB9 063F6BB9/10969511 TC TRAX TC ABDOMEN/CT CEV torax"
+fichier_seg = "results/CT CEV torax/output-seg.dcm"
+
+creer_double_mip(dossier_source, fichier_seg, "mip.png")
+
+# %%
+# =========================
+# FULL END-TO-END CODE (LangGraph)
+# RECIST + True New Lesion Logic
+# Input format:
+#   patient_id
+#   study_id
+#   findings (T)
+#   latest_analysis (T)
+#   penultimate_analysis (T-1)
+#   previous_studies (T-2 id list)
+# =========================
+
+import json
+from typing import TypedDict, List, Optional, Dict, Any
+from pydantic import BaseModel, Field
+from langgraph.graph import StateGraph, END
+from langchain_openai import ChatOpenAI
+
+
+# =========================
+# 0) LLM CONFIG
+# =========================
+
+OPENROUTER_API_KEY = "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"
+MODEL_EXTRACT = "google/gemini-2.0-flash-001"
+
+llm_extract_base = ChatOpenAI(
+    model=MODEL_EXTRACT,
+    temperature=0,
+    api_key=OPENROUTER_API_KEY,
+    base_url="https://openrouter.ai/api/v1",
+)
+
+# =========================
+# 1) STATE
+# =========================
+
+class State(TypedDict, total=False):
+    patient_id: str
+    study_id: str
+
+    findings: List[Dict[str, Any]]          # T
+    latest_analysis: str                    # T
+    penultimate_analysis: str               # T-1
+    previous_studies: List[str]             # contains T-2 id
+
+    extracted_t2: Dict[str, Any]
+    extracted_t1: Dict[str, Any]
+
+    recist_result: Dict[str, Any]
+    analysis: Dict[str, Any]
+    final_output: Dict[str, Any]
+
+
+# =========================
+# 2) EXTRACTION SCHEMA
+# =========================
+
+class ExtractedReport(BaseModel):
+    accession: Optional[str] = None
+    targets: List[Dict[str, Any]] = Field(default_factory=list)
+
+llm_extract = llm_extract_base.with_structured_output(ExtractedReport)
+
+
+# =========================
+# 3) MATCHING
+# =========================
+
+def match_by_diameter(prior: List[float], current: List[float], tol_mm: float = 5.0):
+    prior_remaining = prior[:]
+    unmatched_current = []
+
+    for c in sorted(current):
+        if not prior_remaining:
+            unmatched_current.append(c)
+            continue
+
+        j = min(range(len(prior_remaining)), key=lambda i: abs(prior_remaining[i] - c))
+        if abs(prior_remaining[j] - c) <= tol_mm:
+            prior_remaining.pop(j)
+        else:
+            unmatched_current.append(c)
+
+    return unmatched_current
+
+
+def detect_true_new_lesions(t2, t1, t_current, tol=5.0):
+
+    unmatched_vs_t1 = match_by_diameter(t1, t_current, tol)
+
+    true_new = []
+    reappeared = []
+
+    for lesion in unmatched_vs_t1:
+        existed_in_t2 = any(abs(lesion - d) <= tol for d in t2)
+        if existed_in_t2:
+            reappeared.append(lesion)
+        else:
+            true_new.append(lesion)
+
+    return true_new, reappeared
+
+
+# =========================
+# 4) RECIST
+# =========================
+
+def compute_recist(baseline_targets, history_sods, current_targets,
+                   true_new_count, non_target_prog):
+
+    sod_base = sum(baseline_targets) if baseline_targets else None
+    sod_cur  = sum(current_targets) if current_targets else None
+
+    sod_nadir = min(history_sods) if history_sods else sod_base
+
+    def pct(cur, ref):
+        if ref is None or ref <= 0:
+            return None
+        return 100.0 * (cur - ref) / ref
+
+    pct_base = pct(sod_cur, sod_base) if sod_cur else None
+    pct_nadir = pct(sod_cur, sod_nadir) if sod_cur else None
+    abs_inc = (sod_cur - sod_nadir) if sod_cur and sod_nadir else None
+
+    if true_new_count > 0:
+        return "PD", "True new lesion detected"
+
+    if non_target_prog:
+        return "PD", "Unequivocal non-target progression"
+
+    if pct_nadir and pct_nadir >= 20 and abs_inc and abs_inc >= 5:
+        return "PD", "Progression by size criteria"
+
+    if pct_base and pct_base <= -30:
+        return "PR", "Partial response"
+
+    return "SD", "Stable disease"
+
+
+# =========================
+# 5) NODES
+# =========================
+
+def extract_report(text: str):
+    prompt = f"""
+Extract measurable lesions from this report.
+Extract ONLY lesions explicitly labeled as F1, F2, F3, etc.
+Ignore lymph nodes not labeled.
+Ignore values in parentheses after 'anterior'.
+Ignore prior measurements.
+
+Report:
+{text}
+"""
+    out = llm_extract.invoke(prompt)
+    return out.model_dump()
+
+
+def node_extract_previous(state: State):
+
+    # T-1 = latest
+    t1 = extract_report(state["latest_analysis"])
+
+    # T-2 = penultimate
+    t2 = extract_report(state["penultimate_analysis"])
+
+    print(t1)
+    print(t2)
+
+    return {
+        "extracted_t1": t1,
+        "extracted_t2": t2
+    }
+
+
+def node_detect_and_classify(state: State):
+
+    try:
+        t1 = [
+            t.get("size")
+            for t in state["extracted_t1"].get("targets", [])
+            if isinstance(t.get("size"), (int, float))
+        ]
+
+        t2 = [
+            t.get("size")
+            for t in state["extracted_t2"].get("targets", [])
+            if isinstance(t.get("size"), (int, float))
+        ]
+
+        t_current = [
+            f.get("diameter_mm")
+            for f in state.get("findings", [])
+            if isinstance(f.get("diameter_mm"), (int, float))
+        ]
+
+        true_new, reappeared = detect_true_new_lesions(
+            t2, t1, t_current
+        )
+
+        history_sods = []
+        if t2:
+            history_sods.append(sum(t2))
+        if t1:
+            history_sods.append(sum(t1))
+
+        category, reason = compute_recist(
+            baseline_targets=t2 if t2 else t1,
+            history_sods=history_sods,
+            current_targets=t_current,
+            true_new_count=len(true_new),
+            non_target_prog=False
+        )
+
+        return {
+            "recist_result": {
+                "category": category,
+                "reason": reason
+            },
+            "analysis": {
+                "true_new_lesions_mm": true_new,
+                "reappeared_lesions_mm": reappeared,
+                "current_lesion_count": len(t_current),
+                "previous_lesion_count": len(t1)
+            }
+        }
+
+    except Exception as e:
+        return {
+            "recist_result": {
+                "category": "ERROR",
+                "reason": str(e)
+            },
+            "analysis": {}
+        }
+
+
+def node_build_json_output(state: State):
+
+    output = {
+        "patient_id": state.get("patient_id"),
+        "study_id": state.get("study_id"),
+        "recist_assessment": state.get("recist_result"),
+        "analysis": state.get("analysis")
+    }
+
+    return {"final_output": output}
+
+
+# =========================
+# 6) BUILD GRAPH
+# =========================
+
+g = StateGraph(State)
+
+g.add_node("extract_previous", node_extract_previous)
+g.add_node("detect_and_classify", node_detect_and_classify)
+g.add_node("build_output", node_build_json_output)
+
+g.set_entry_point("extract_previous")
+
+g.add_edge("extract_previous", "detect_and_classify")
+g.add_edge("detect_and_classify", "build_output")
+g.add_edge("build_output", END)
+
+graph = g.compile()
+
+# %%
+with open('output_results.json', 'r', encoding='utf-8') as fichier:
+    jdoc = json.load(fichier)
+out = graph.invoke(jdoc)
+ANALYSIS = json.dumps(out["final_output"], indent=2)
+print(ANALYSIS)
+
+# %%
+from openai import OpenAI
+import json
+
+# 1. Configuration des accès
+client = OpenAI(
+  base_url="https://openrouter.ai/api/v1",
+  api_key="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",
+)
+
+# 3. Appel à Gemini (via OpenRouter)
+response = client.chat.completions.create(
+  model="google/gemini-2.0-flash-001", # Ou gemini-pro-1.5
+  messages=[
+    {
+      "role": "user",
+      "content": f"""A partir de ce JSON génère moi un titre utlra cohérent qui représente le plus possible les données. 
+      Renvoie seulement le titre. 
+      Base toi sur ces titres pour generer le tien:: {ANALYSIS}"""
+    }
+  ]
+)
+
+# 4. Affichage du titre
+print(response.choices[0].message.content)
+
+# %%
+from radassist import parse_report
+with open('output_results.json', 'r', encoding='utf-8') as fichier:
+    jdoc = json.load(fichier)
+
+report1 = parse_report(jdoc["latest_analysis"])
+report2 = parse_report(jdoc["penultimate_analysis"])
+for f in report1:
+    print(f"{f['variable']:30s} | {f['value']}")
+for f in report2:
+    print(f"{f['variable']:30s} | {f['value']}")
+
+# %%
+
+
+# %%
+
+
+# %%
+
+
+# %%
+
+
+# %%
+
+
+# %%
+
+
+# %%
+from IPython.display import display, HTML
+
+# 1. TON DICTIONNAIRE DE DONNÉES
+mes_donnees = {
+    "chemin_mip": "mip.png",
+    "chemin_graphique": "evolution_patient_063F6BB9.png",
+    "nom_patient": PATIENT_ID,
+    "patient_id": "063F6BB9",
+    "date": "01/03/2026",
+    "medecin": RADIOLOGUE_NAME,
+    "examen": "Scanner Thoraco-Abdomino-Pelvien",
+    "clinical_information": "Suivi d'oncologie pour évaluation de la réponse thérapeutique. Protocole RECIST 1.1.",
+    "study_technique": "Acquisition hélicoïdale sans et avec injection de produit de contraste iodé aux temps artériel et portal. Reconstructions multiplanaires.",
+    "report": """
+        <b>ÉTAGE THORACIQUE :</b><br>
+        - Nodule apical droit (F1) : 20x14mm. Aspect stable.<br>
+        - Progression significative des adénopathies médiastinales paratrachéales hautes.<br><br>
+        <b>ÉTAGE ABDOMINO-PELVIEN :</b><br>
+        - Nodule surrénalien gauche : 14mm (ant. 16mm).<br>
+        - Régression de l'adénopathie inguinale gauche : 11x19mm (ant. 11x29mm) avec nécrose centrale.
+    """,
+    "statut_recist": "PROGRESSIVE DISEASE (PD)",
+    "conclusion": "Progression tumorale (PD) selon les critères RECIST 1.1 par progression sans équivoque des lésions non-cibles médiastinales."
+}
+
+# 2. LE MOTEUR DE GÉNÉRATION AVEC ALIGNEMENT DES HAUTEURS
+html_template = f"""
+<style>
+    .report-body {{
+        font-family: 'Helvetica', 'Arial', sans-serif;
+        max-width: 800px;
+        margin: auto;
+        padding: 30px;
+        background: white;
+        border: 1px solid #ccc;
+        box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        color: #333;
+    }}
+    .blue-header {{
+        background-color: #003366;
+        color: white;
+        padding: 15px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 20px;
+    }}
+    .info-table {{
+        width: 100%;
+        margin-bottom: 20px;
+        border-collapse: collapse;
+        font-size: 14px;
+    }}
+    .info-table td {{
+        padding: 5px 0;
+        border-bottom: 1px solid #eee;
+    }}
+    .section-title {{
+        color: #003366;
+        border-bottom: 2px solid #003366;
+        margin-bottom: 10px;
+        margin-top: 20px;
+        font-weight: bold;
+        text-transform: uppercase;
+        font-size: 14px;
+    }}
+    .content-block {{
+        padding: 5px 0;
+        line-height: 1.5;
+        font-size: 14px;
+        text-align: justify;
+    }}
+    
+    /* --- STYLE POUR L'ALIGNEMENT DES IMAGES --- */
+    .visual-container {{
+        display: flex;
+        justify-content: space-between;
+        gap: 15px;
+        margin-top: 20px;
+    }}
+    .visual-box {{
+        flex: 1;
+        border: 1px solid #ddd;
+        padding: 10px;
+        text-align: center;
+        background: #fcfcfc;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+    }}
+    .img-wrapper {{
+        height: 250px; /* HAUTEUR FIXE POUR ALIGNEMENT PARFAIT */
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+    }}
+    .img-wrapper img {{
+        max-height: 100%;
+        max-width: 100%;
+        object-fit: contain; /* Garde les proportions sans déformer */
+    }}
+    /* ------------------------------------------ */
+
+    .conclusion-box {{
+        padding: 15px;
+        margin-top: 10px;
+    }}
+</style>
+
+<div class="report-body">
+    <div class="blue-header">
+        <h2 style="margin:0; font-size: 18px;">REPORTING RADIOLOGIQUE - {mes_donnees['examen']}</h2>
+        <span style="font-size: 12px;">ID: {mes_donnees['patient_id']}</span>
+    </div>
+
+    <table class="info-table">
+        <tr>
+            <td><b>PATIENT :</b> {mes_donnees['nom_patient']}</td>
+            <td style="text-align:right;"><b>DATE :</b> {mes_donnees['date']}</td>
+        </tr>
+    </table>
+
+    <div class="section-title">Clinical Information</div>
+    <div class="content-block">{mes_donnees['clinical_information']}</div>
+
+    <div class="section-title">Study Technique</div>
+    <div class="content-block">{mes_donnees['study_technique']}</div>
+
+    <div class="section-title">Report</div>
+    <div class="content-block">{mes_donnees['report']}</div>
+
+    <div class="visual-container">
+        <div class="visual-box">
+            <div class="img-wrapper">
+                <img src="{mes_donnees['chemin_mip']}">
+            </div>
+            <p style="font-size:10px; color:#666; margin-top:10px;"><b>Figure 1:</b> Maximum Intensity Projection (MIP)</p>
+        </div>
+        <div class="visual-box">
+            <div class="img-wrapper">
+                <img src="{mes_donnees['chemin_graphique']}">
+            </div>
+            <p style="font-size:10px; color:#666; margin-top:10px;"><b>Figure 2:</b> Tumor Kinetics (RECIST)</p>
+        </div>
+    </div>
+
+    <div class="section-title">Conclusion</div>
+    <div class="conclusion-box">
+        <p style="margin:0; font-weight:bold; font-size: 14px;">ASSESSMENT: {mes_donnees['statut_recist']}</p>
+        <p style="margin-top:5px; font-size: 14px;">{mes_donnees['conclusion']}</p>
+    </div>
+
+    <div style="text-align:right; font-size:13px; margin-top: 30px;">
+        <p><b>Dr. {mes_donnees['medecin']}</b><br>
+        Radiologue spécialisé en oncologie<br>
+        <i>Signé électroniquement le {mes_donnees['date']}</i></p>
+    </div>
+</div>
+"""
+
+# 3. AFFICHAGE
+display(HTML(html_template))
+
+# %%
+
+
+
