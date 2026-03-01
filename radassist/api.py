@@ -306,21 +306,85 @@ def create_app() -> FastAPI:
             prediction=prediction_output,
         )
 
-    @app.post("/predict/from-reports", response_model=PredictResponse, status_code=501)
+    @app.post("/predict/from-reports", response_model=PredictResponse)
     def predict_from_reports(req: PredictFromReportsRequest):
         """Predict trajectory directly from clinical reports.
 
-        Status: NOT IMPLEMENTED — awaiting fine-tuned LLM for
-        report-to-matrix conversion.
+        Uses the RadAssistEncoder (cyprien124/radassist GGUF) to convert
+        report texts → numeric matrices, then runs NNLS prediction.
         """
-        raise HTTPException(
-            status_code=501,
-            detail=(
-                "Report-to-matrix conversion is not yet implemented. "
-                "This endpoint requires the fine-tuned LLM "
-                "'radassist-report-encoder-v1' which is currently in "
-                "development. Use /predict with pre-built matrices instead."
-            ),
+        import numpy as np
+        from radassist.report_to_matrix import RadAssistEncoder, generate_synthetic_matrix
+        from radprediction import PatientTrajectoryPredictor
+
+        cfg = _get_cfg()
+
+        # Initialize encoder with config
+        encoder = RadAssistEncoder(
+            gguf_path=cfg.gguf_model_path,
+            hf_token=cfg.hf_token,
+            hf_repo=cfg.hf_model_repo,
+            use_local=cfg.use_local_model,
+            cloud_api_key=cfg.openai_api_key or cfg.openrouter_api_key,
+            cloud_base_url=cfg.openai_base_url,
+            cloud_model=cfg.openai_model,
+        )
+
+        if not encoder.is_ready:
+            raise HTTPException(
+                status_code=503,
+                detail="No LLM backend available for report encoding. "
+                       "Check HF_TOKEN and GGUF model configuration.",
+            )
+
+        try:
+            # Encode target patient reports → matrix A (N_vars × T)
+            A, var_names = encoder.encode_reports(req.patient_reports)
+
+            # Encode reference patient reports → profile matrices
+            X_profiles = []
+            if req.reference_patient_reports:
+                for ref_id, ref_reports in req.reference_patient_reports.items():
+                    X_ref, _ = encoder.encode_reports(ref_reports)
+                    X_profiles.append(X_ref)
+            else:
+                # Generate synthetic reference profiles as fallback
+                T_total = A.shape[1] + req.forecast_horizon
+                for archetype in ["improving", "stable", "deteriorating"]:
+                    profile = generate_synthetic_matrix(
+                        n_variables=A.shape[0],
+                        n_timepoints=T_total,
+                        archetype=archetype,
+                        noise_level=0.05,
+                    )
+                    scale = np.mean(A) / (np.mean(profile[:, :A.shape[1]]) + 1e-8)
+                    X_profiles.append(profile * scale)
+
+            # Run NNLS prediction
+            predictor = PatientTrajectoryPredictor(
+                normalize_weights=True,
+                forecast_method="linear",
+            )
+            A_hat = predictor.fit_predict(A, X_profiles, H=req.forecast_horizon)
+            errors = predictor.reconstruction_error(A)
+
+            prediction_output = {
+                "predicted_future": A_hat.tolist(),
+                "variable_names": var_names,
+                "forecast_horizon": req.forecast_horizon,
+                "encoder_backend": encoder.backend,
+                "dominant_profile_index": int(predictor.get_dominant_profile("future_mean")),
+                "mean_historical_weights": predictor.beta_historical_.mean(axis=1).tolist(),
+                "reconstruction_r_squared": errors["r_squared"],
+                "confidence_intervals": None,
+            }
+        except Exception as exc:
+            logger.exception("Predict-from-reports failed for %s", req.patient_id)
+            raise HTTPException(status_code=500, detail=str(exc))
+
+        return PredictResponse(
+            patient_id=req.patient_id,
+            prediction=prediction_output,
         )
 
     return app

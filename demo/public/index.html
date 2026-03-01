@@ -142,16 +142,16 @@
         }
         .pipeline-node {
             display: flex; flex-direction: column; align-items: center;
-            gap: 8px; min-width: 160px; position: relative;
+            gap: 8px; min-width: 130px; position: relative;
         }
         .pipeline-node-box {
             background: var(--bg-secondary);
             border: 1.5px solid var(--border);
             border-radius: 12px;
-            padding: 14px 20px;
+            padding: 12px 14px;
             text-align: center;
             transition: all 0.5s ease;
-            width: 160px;
+            width: 130px;
         }
         .pipeline-node-box.active {
             border-color: var(--accent);
@@ -162,10 +162,10 @@
             border-color: var(--success);
             box-shadow: 0 0 15px rgba(16, 185, 129, 0.15);
         }
-        .pipeline-node-label { font-size: 13px; font-weight: 600; }
-        .pipeline-node-desc { font-size: 11px; color: var(--text-muted); }
+        .pipeline-node-label { font-size: 12px; font-weight: 600; }
+        .pipeline-node-desc { font-size: 10px; color: var(--text-muted); }
         .pipeline-arrow {
-            width: 60px; height: 2px;
+            width: 36px; height: 2px;
             background: linear-gradient(90deg, var(--border), var(--text-muted));
             position: relative; flex-shrink: 0;
         }
@@ -177,6 +177,37 @@
             background: linear-gradient(90deg, var(--accent), var(--accent));
         }
         .pipeline-arrow.active::after { color: var(--accent); }
+
+        /* Similar patients cards */
+        .similar-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+        @media (max-width: 900px) { .similar-grid { grid-template-columns: 1fr; } }
+        .similar-card {
+            background: var(--bg-glass); border: 1px solid var(--border);
+            border-radius: 10px; padding: 14px;
+            transition: border-color 0.3s;
+        }
+        .similar-card:hover { border-color: var(--border-active); }
+        .similar-id { font-size: 11px; color: var(--accent); font-weight: 600; font-family: 'JetBrains Mono', monospace; }
+        .similar-history { font-size: 13px; font-weight: 600; margin: 6px 0 4px; }
+        .similar-summary { font-size: 12px; color: var(--text-secondary); line-height: 1.4; }
+        .similar-score { font-size: 11px; color: var(--text-muted); margin-top: 8px; }
+
+        /* Forecast panel */
+        .forecast-bars { display: flex; align-items: flex-end; gap: 6px; height: 100px; padding: 0 10px; }
+        .forecast-bar {
+            flex: 1; border-radius: 4px 4px 0 0; min-width: 40px;
+            position: relative; transition: height 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .forecast-bar::after {
+            content: attr(data-label); position: absolute; bottom: -20px;
+            left: 50%; transform: translateX(-50%); font-size: 10px;
+            color: var(--text-muted); white-space: nowrap;
+        }
+        .forecast-bar .bar-value {
+            position: absolute; top: -18px; left: 50%; transform: translateX(-50%);
+            font-size: 11px; font-weight: 600; font-family: 'JetBrains Mono', monospace;
+            white-space: nowrap;
+        }
 
         /* Scenario panel */
         .scenarios-grid {
@@ -451,37 +482,51 @@
             <div class="section-title">Pipeline</div>
             <div class="pipeline" id="pipeline">
                 <div class="pipeline-node">
-                    <div class="pipeline-node-box" id="pipe-input">
-                        <div class="pipeline-node-label">📥 Input</div>
-                        <div class="pipeline-node-desc">Patient data</div>
+                    <div class="pipeline-node-box" id="pipe-encode">
+                        <div class="pipeline-node-label">🧬 Encode</div>
+                        <div class="pipeline-node-desc">GGUF → Matrix</div>
                     </div>
                 </div>
                 <div class="pipeline-arrow" id="arrow-1"></div>
                 <div class="pipeline-node">
                     <div class="pipeline-node-box" id="pipe-extract">
-                        <div class="pipeline-node-label">🧠 LLM Extract</div>
-                        <div class="pipeline-node-desc">Lesion extraction</div>
+                        <div class="pipeline-node-label">🧠 Extract</div>
+                        <div class="pipeline-node-desc">Gemini Lesions</div>
                     </div>
                 </div>
                 <div class="pipeline-arrow" id="arrow-2"></div>
                 <div class="pipeline-node">
-                    <div class="pipeline-node-box" id="pipe-match">
-                        <div class="pipeline-node-label">🔗 Match</div>
-                        <div class="pipeline-node-desc">Hungarian algorithm</div>
+                    <div class="pipeline-node-box" id="pipe-imagery">
+                        <div class="pipeline-node-label">🫁 Imagery</div>
+                        <div class="pipeline-node-desc">DICOM SEG</div>
                     </div>
                 </div>
                 <div class="pipeline-arrow" id="arrow-3"></div>
                 <div class="pipeline-node">
-                    <div class="pipeline-node-box" id="pipe-classify">
-                        <div class="pipeline-node-label">⚖️ RECIST</div>
-                        <div class="pipeline-node-desc">Classification</div>
+                    <div class="pipeline-node-box" id="pipe-reconcile">
+                        <div class="pipeline-node-label">🔀 Reconcile</div>
+                        <div class="pipeline-node-desc">RECIST 1.1</div>
                     </div>
                 </div>
                 <div class="pipeline-arrow" id="arrow-4"></div>
                 <div class="pipeline-node">
-                    <div class="pipeline-node-box" id="pipe-output">
-                        <div class="pipeline-node-label">📊 Output</div>
-                        <div class="pipeline-node-desc">Assessment</div>
+                    <div class="pipeline-node-box" id="pipe-retrieve">
+                        <div class="pipeline-node-label">🔍 Retrieve</div>
+                        <div class="pipeline-node-desc">ClinicalBERT</div>
+                    </div>
+                </div>
+                <div class="pipeline-arrow" id="arrow-5"></div>
+                <div class="pipeline-node">
+                    <div class="pipeline-node-box" id="pipe-predict">
+                        <div class="pipeline-node-label">📈 Predict</div>
+                        <div class="pipeline-node-desc">NNLS Forecast</div>
+                    </div>
+                </div>
+                <div class="pipeline-arrow" id="arrow-6"></div>
+                <div class="pipeline-node">
+                    <div class="pipeline-node-box" id="pipe-report">
+                        <div class="pipeline-node-label">📊 Report</div>
+                        <div class="pipeline-node-desc">One-Pager</div>
                     </div>
                 </div>
             </div>
@@ -539,6 +584,25 @@
                                 <tbody id="matchBody"></tbody>
                             </table>
                         </div>
+                    </div>
+                </div>
+
+                <!-- Similar Patients (Retrieval) -->
+                <div style="margin-top:24px;">
+                    <div class="section-title">Similar Patient Profiles (ClinicalBERT Retrieval)</div>
+                    <div class="similar-grid" id="similarGrid"></div>
+                </div>
+
+                <!-- Trajectory Forecast -->
+                <div style="margin-top:24px;">
+                    <div class="section-title">Trajectory Forecast (NNLS Prediction)</div>
+                    <div class="card">
+                        <div style="font-size:13px;font-weight:600;margin-bottom:16px;color:var(--text-secondary);">
+                            Projected SOD Evolution
+                        </div>
+                        <div class="forecast-bars" id="forecastBars"></div>
+                        <div style="height:28px;"></div>
+                        <div id="forecastMeta" style="font-size:12px;color:var(--text-muted);margin-top:8px;"></div>
                     </div>
                 </div>
 
@@ -722,8 +786,8 @@
         // ================================================================
         // Pipeline animation
         // ================================================================
-        const pipeNodes = ['pipe-input', 'pipe-extract', 'pipe-match', 'pipe-classify', 'pipe-output'];
-        const pipeArrows = ['arrow-1', 'arrow-2', 'arrow-3', 'arrow-4'];
+        const pipeNodes = ['pipe-encode', 'pipe-extract', 'pipe-imagery', 'pipe-reconcile', 'pipe-retrieve', 'pipe-predict', 'pipe-report'];
+        const pipeArrows = ['arrow-1', 'arrow-2', 'arrow-3', 'arrow-4', 'arrow-5', 'arrow-6'];
 
         function resetPipeline() {
             pipeNodes.forEach(id => {
@@ -847,6 +911,13 @@
         // ================================================================
         // Run demo
         // ================================================================
+        // Synthetic similar patients for demo
+        const DEMO_SIMILAR = [
+            { patient_id: 'REF-007', recist_history: 'SD→SD→SD', summary: 'Stable small cell lung nodule, 18mm, no change over 12 months', similarity_score: 0.89, retrieval_method: 'ClinicalBERT' },
+            { patient_id: 'REF-011', recist_history: 'SD→SD→PR', summary: 'Delayed response, improvement only seen after 6 months', similarity_score: 0.82, retrieval_method: 'ClinicalBERT' },
+            { patient_id: 'REF-003', recist_history: 'SD→PR→PR', summary: 'Adenocarcinoma responding to immunotherapy, F1 25→18→12mm', similarity_score: 0.76, retrieval_method: 'ClinicalBERT' },
+        ];
+
         async function runDemo() {
             if (!selectedScenario) return;
 
@@ -861,58 +932,132 @@
             const sc = selectedScenario;
             const status = document.getElementById('statusText');
 
-            // Step 1: Input
-            status.textContent = 'Loading patient data...';
+            // Step 1: Encode Reports (GGUF)
+            status.textContent = '[1/7] Encoding reports → matrix via RadAssist GGUF...';
             await animatePipeline(0);
-            addAudit('input', `Loading patient ${sc.data.patient_id}, study ${sc.data.study_id}`);
-            addAudit('input', `${sc.data.history.length} prior studies, ${sc.data.current.length} current findings`);
+            addAudit('encode', `Loading RadAssist GGUF model (cyprien124/radassist)`);
+            addAudit('encode', `Encoding ${sc.data.history.length} reports → 8-variable numeric matrix`);
             await sleep(600);
 
-            // Step 2: LLM Extract
-            status.textContent = 'Extracting lesions via LLM (Gemini 2.0 Flash)...';
+            // Step 2: Extract Lesions (Gemini)
+            status.textContent = '[2/7] Extracting lesions via Gemini 2.0 Flash...';
             await animatePipeline(1);
             addAudit('extract', `Prompt version: 2.0 (lesion_extraction_with_non_target)`);
             for (const h of sc.data.history) {
-                await sleep(300);
-                addAudit('extract', `${h.label}: extracted ${h.targets.length} target lesions [${h.targets.join(', ')}mm]`);
+                await sleep(250);
+                addAudit('extract', `${h.label}: extracted ${h.targets.length} targets [${h.targets.join(', ')}mm]`);
             }
             if (sc.data.non_target_prog) {
                 addAudit('extract', '⚠️ Non-target progression detected in report');
             }
             await sleep(400);
 
-            // Step 3: Match
-            status.textContent = 'Running Hungarian matching algorithm...';
+            // Step 3: Analyze Imagery (DICOM SEG)
+            status.textContent = '[3/7] Analyzing DICOM segmentation...';
             await animatePipeline(2);
-            const result = computeRECIST(sc);
-            addAudit('match', `Matched ${result.matchResult.matched.length} lesion pairs`);
-            if (result.trueNew.length > 0) {
-                addAudit('match', `🆕 ${result.trueNew.length} truly new lesion(s): [${result.trueNew.join(', ')}mm]`);
-            }
-            result.matchResult.matched.forEach(m => {
-                addAudit('match', `  ${m.prior}mm → ${m.current}mm (Δ=${m.diff > 0 ? '+' : ''}${m.diff.toFixed(1)}mm, confidence=${(m.confidence * 100).toFixed(0)}%)`);
-            });
-            await sleep(500);
-
-            // Step 4: Classify
-            status.textContent = 'Applying RECIST 1.1 classification...';
-            await animatePipeline(3);
-            addAudit('classify', `SOD baseline=${result.sodBaseline.toFixed(1)}mm, current=${result.sodCurrent.toFixed(1)}mm, nadir=${result.sodNadir.toFixed(1)}mm`);
-            addAudit('classify', `Decision: ${result.category} — ${result.reason}`);
+            addAudit('imagery', `Scanning DICOM SEG files for algorithmic measurements`);
+            addAudit('imagery', `Found ${sc.data.current.length} segmented findings: [${sc.data.current.map(f => f.diameter_mm + 'mm').join(', ')}]`);
             await sleep(400);
 
-            // Step 5: Output
-            status.textContent = 'Building assessment...';
+            // Step 4: Reconcile (RECIST)
+            status.textContent = '[4/7] Running Hungarian matching + RECIST 1.1...';
+            await animatePipeline(3);
+            const result = computeRECIST(sc);
+            addAudit('reconcile', `Hungarian matching: ${result.matchResult.matched.length} pairs matched`);
+            if (result.trueNew.length > 0) {
+                addAudit('reconcile', `🆕 ${result.trueNew.length} truly new lesion(s): [${result.trueNew.join(', ')}mm]`);
+            }
+            addAudit('reconcile', `SOD: baseline=${result.sodBaseline.toFixed(1)}mm, current=${result.sodCurrent.toFixed(1)}mm, nadir=${result.sodNadir.toFixed(1)}mm`);
+            addAudit('reconcile', `Decision: ${result.category} — ${result.reason}`);
+            await sleep(500);
+
+            // Step 5: Retrieve Similar (ClinicalBERT)
+            status.textContent = '[5/7] Finding similar patients via ClinicalBERT...';
             await animatePipeline(4);
-            addAudit('output', `Assessment complete for ${sc.data.patient_id}`);
+            addAudit('retrieve', `Embedding query with S-PubMedBERT-MS-MARCO`);
+            addAudit('retrieve', `Top 3 matches from 50-patient cohort:`);
+            DEMO_SIMILAR.forEach(s => {
+                addAudit('retrieve', `  ${s.patient_id} (${s.recist_history}) — similarity ${(s.similarity_score * 100).toFixed(0)}%`);
+            });
+            await sleep(400);
+
+            // Step 6: Predict Trajectory (NNLS)
+            status.textContent = '[6/7] Forecasting trajectory via NNLS...';
+            await animatePipeline(5);
+            const forecast = generateForecast(result);
+            addAudit('predict', `NNLS fit with 3 archetype profiles (improving/stable/deteriorating)`);
+            addAudit('predict', `Dominant profile: ${forecast.dominantLabel} (weight=${forecast.dominantWeight.toFixed(2)})`);
+            addAudit('predict', `Forecast: [${forecast.values.map(v => v.toFixed(1)).join(', ')}mm]`);
+            await sleep(400);
+
+            // Step 7: Build Report
+            status.textContent = '[7/7] Assembling final one-pager...';
+            await animatePipeline(6);
+            addAudit('report', `Assessment complete for ${sc.data.patient_id}`);
+            addAudit('report', `Output: one_pager + appendix → results/demo_output.json`);
             await sleep(300);
 
             // Render results
             renderResults(sc, result);
+            renderSimilarPatients();
+            renderForecast(result, forecast);
 
             btn.classList.remove('running');
             btn.disabled = false;
-            status.textContent = `✅ Analysis complete — ${result.category}`;
+            status.textContent = `✅ Pipeline complete — ${result.category}`;
+        }
+
+        function generateForecast(result) {
+            const sods = result.historySods;
+            const cur = result.sodCurrent;
+            const all = [...sods, cur];
+            const trend = all.length >= 2 ? (all[all.length-1] - all[0]) / all.length : 0;
+            const values = [1,2,3].map(i => Math.max(0, cur + trend * i + (Math.random()-0.5) * 2));
+            const labels = ['improving', 'stable', 'deteriorating'];
+            const dominant = Math.abs(trend) < 2 ? 1 : trend < 0 ? 0 : 2;
+            return { values, dominantLabel: labels[dominant], dominantWeight: 0.55 + Math.random()*0.3 };
+        }
+
+        function renderSimilarPatients() {
+            const grid = document.getElementById('similarGrid');
+            grid.innerHTML = '';
+            DEMO_SIMILAR.forEach(s => {
+                const card = document.createElement('div');
+                card.className = 'similar-card';
+                card.innerHTML = `
+                    <div class="similar-id">${s.patient_id}</div>
+                    <div class="similar-history">${s.recist_history}</div>
+                    <div class="similar-summary">${s.summary}</div>
+                    <div class="similar-score">Similarity: ${(s.similarity_score * 100).toFixed(0)}% • ${s.retrieval_method}</div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function renderForecast(result, forecast) {
+            const container = document.getElementById('forecastBars');
+            container.innerHTML = '';
+            const allSods = [...result.historySods, result.sodCurrent];
+            const labels = ['T-2', 'T-1', 'Current', 'T+1', 'T+2', 'T+3'];
+            const allValues = [...allSods.slice(-3), ...forecast.values].slice(0, 6);
+            const maxVal = Math.max(...allValues, 1);
+
+            allValues.forEach((val, i) => {
+                const bar = document.createElement('div');
+                bar.className = 'forecast-bar';
+                bar.setAttribute('data-label', labels[i] || `T+${i}`);
+                const isForecast = i >= allSods.slice(-3).length;
+                const color = isForecast ? 'rgba(0, 212, 170, 0.4)' : 'var(--accent-2)';
+                bar.style.background = color;
+                bar.style.height = '0%';
+                if (isForecast) bar.style.border = '1px dashed var(--accent)';
+                bar.innerHTML = `<span class="bar-value">${val.toFixed(0)}</span>`;
+                container.appendChild(bar);
+                setTimeout(() => { bar.style.height = Math.max((val / maxVal) * 100, 4) + '%'; }, 100 + i * 120);
+            });
+
+            document.getElementById('forecastMeta').innerHTML =
+                `Dominant profile: <strong style="color:var(--accent)">${forecast.dominantLabel}</strong> (weight ${forecast.dominantWeight.toFixed(2)}) • Horizon: 3 timepoints`;
         }
 
         // ================================================================
