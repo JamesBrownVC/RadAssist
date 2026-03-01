@@ -80,6 +80,44 @@ class HealthResponse(BaseModel):
     version: str
 
 
+class PredictRequest(BaseModel):
+    """Trajectory prediction from pre-built matrices."""
+
+    patient_id: str
+    patient_matrix: List[List[float]] = Field(
+        description="Target patient matrix A (N_vars × T), row-major"
+    )
+    reference_profiles: List[List[List[float]]] = Field(
+        description="K reference profile matrices, each (N_vars × T_k), row-major"
+    )
+    forecast_horizon: int = Field(default=5, ge=1, le=50)
+    with_uncertainty: bool = Field(
+        default=False,
+        description="If true, runs bootstrap uncertainty quantification",
+    )
+    n_bootstrap: int = Field(default=200, ge=10, le=1000)
+    confidence: float = Field(default=0.95, ge=0.5, le=0.99)
+
+
+class PredictFromReportsRequest(BaseModel):
+    """Trajectory prediction directly from clinical report texts (placeholder)."""
+
+    patient_id: str
+    patient_reports: List[str] = Field(
+        description="Chronological list of clinical report texts for the target patient"
+    )
+    reference_patient_reports: Dict[str, List[str]] = Field(
+        default_factory=dict,
+        description="Mapping of reference patient IDs to their report lists",
+    )
+    forecast_horizon: int = Field(default=5, ge=1, le=50)
+
+
+class PredictResponse(BaseModel):
+    patient_id: str
+    prediction: Dict[str, Any]
+
+
 # ---------------------------------------------------------------------------
 # App factory
 # ---------------------------------------------------------------------------
@@ -209,6 +247,80 @@ def create_app() -> FastAPI:
             total=len(results),
             succeeded=succeeded,
             failed=failed,
+        )
+
+    # ----- Trajectory prediction endpoints -----
+
+    @app.post("/predict", response_model=PredictResponse)
+    def predict(req: PredictRequest):
+        """Run trajectory prediction on pre-built patient matrices."""
+        import numpy as np
+        from radprediction import PatientTrajectoryPredictor
+
+        try:
+            A = np.array(req.patient_matrix)
+            X_profiles = [np.array(p) for p in req.reference_profiles]
+        except Exception as exc:
+            raise HTTPException(status_code=422, detail=f"Invalid matrix data: {exc}")
+
+        predictor = PatientTrajectoryPredictor(
+            normalize_weights=True,
+            forecast_method="linear",
+        )
+
+        try:
+            if req.with_uncertainty:
+                result = predictor.predict_with_uncertainty(
+                    A, X_profiles, H=req.forecast_horizon,
+                    n_bootstrap=req.n_bootstrap,
+                    confidence=req.confidence,
+                )
+                prediction_output = {
+                    "predicted_future": result["prediction"].tolist(),
+                    "forecast_horizon": req.forecast_horizon,
+                    "dominant_profile_index": int(predictor.get_dominant_profile("future_mean")),
+                    "mean_historical_weights": predictor.beta_historical_.mean(axis=1).tolist(),
+                    "reconstruction_r_squared": predictor.reconstruction_error(A)["r_squared"],
+                    "confidence_intervals": {
+                        "lower": result["prediction_ci"]["lower"].tolist(),
+                        "upper": result["prediction_ci"]["upper"].tolist(),
+                    },
+                }
+            else:
+                A_hat = predictor.fit_predict(A, X_profiles, H=req.forecast_horizon)
+                errors = predictor.reconstruction_error(A)
+                prediction_output = {
+                    "predicted_future": A_hat.tolist(),
+                    "forecast_horizon": req.forecast_horizon,
+                    "dominant_profile_index": int(predictor.get_dominant_profile("future_mean")),
+                    "mean_historical_weights": predictor.beta_historical_.mean(axis=1).tolist(),
+                    "reconstruction_r_squared": errors["r_squared"],
+                    "confidence_intervals": None,
+                }
+        except Exception as exc:
+            logger.exception("Prediction failed for %s", req.patient_id)
+            raise HTTPException(status_code=500, detail=str(exc))
+
+        return PredictResponse(
+            patient_id=req.patient_id,
+            prediction=prediction_output,
+        )
+
+    @app.post("/predict/from-reports", response_model=PredictResponse, status_code=501)
+    def predict_from_reports(req: PredictFromReportsRequest):
+        """Predict trajectory directly from clinical reports.
+
+        Status: NOT IMPLEMENTED — awaiting fine-tuned LLM for
+        report-to-matrix conversion.
+        """
+        raise HTTPException(
+            status_code=501,
+            detail=(
+                "Report-to-matrix conversion is not yet implemented. "
+                "This endpoint requires the fine-tuned LLM "
+                "'radassist-report-encoder-v1' which is currently in "
+                "development. Use /predict with pre-built matrices instead."
+            ),
         )
 
     return app

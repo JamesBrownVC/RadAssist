@@ -85,6 +85,32 @@ class LesionAnalysis(BaseModel):
     )
 
 
+class TrajectoryPrediction(BaseModel):
+    """Output of the patient trajectory prediction module."""
+
+    predicted_future: List[List[float]] = Field(
+        description="Predicted future states matrix (N_vars × H), row-major"
+    )
+    variable_names: List[str] = Field(default_factory=list)
+    forecast_horizon: int = Field(description="Number of future time steps predicted")
+    dominant_profile_index: int = Field(
+        default=-1,
+        description="Index of the most influential reference profile for the forecast",
+    )
+    confidence_intervals: Optional[Dict[str, List[List[float]]]] = Field(
+        default=None,
+        description="'lower' and 'upper' bound matrices (N_vars × H), row-major",
+    )
+    mean_historical_weights: List[float] = Field(
+        default_factory=list,
+        description="Average weight assigned to each reference profile during fitting",
+    )
+    reconstruction_r_squared: float = Field(
+        default=0.0,
+        description="R² score of the historical reconstruction (0–1)",
+    )
+
+
 # ---------------------------------------------------------------------------
 # LangGraph workflow state
 # ---------------------------------------------------------------------------
@@ -126,3 +152,6 @@ class State(TypedDict, total=False):
     recist_result: Dict[str, Any]
     analysis: Dict[str, Any]
     final_output: Dict[str, Any]
+
+    # --- Trajectory prediction (optional, added by prediction node) ---
+    trajectory_prediction: Dict[str, Any]
