@@ -121,33 +121,48 @@ class RadAssistEncoder:
             return Path(gguf_path)
 
         # 2. Check common local paths
-        for candidate in [
-            Path("model") / "radassist.gguf",
-            Path.home() / ".cache" / "radassist" / "radassist.gguf",
-        ]:
-            if candidate.exists():
-                return candidate
+        search_dirs = [
+            Path("model"),
+            Path("model_cache"),
+            Path.home() / ".cache" / "radassist",
+            Path.home() / ".cache" / "huggingface",
+        ]
+        for base in search_dirs:
+            if not base.exists():
+                continue
+            # Direct file
+            for name in ["radassist.gguf", "model.gguf"]:
+                if (base / name).exists():
+                    return base / name
+            # Recursive search (HF hub cache structure)
+            for gguf in base.rglob("*.gguf"):
+                logger.info(f"Found GGUF model: {gguf}")
+                return gguf
 
         # 3. Try downloading from HuggingFace
         if hf_token:
             try:
-                from huggingface_hub import hf_hub_download
+                from huggingface_hub import hf_hub_download, list_repo_files
+
+                # List repo files to find the actual GGUF filename
+                try:
+                    files = list_repo_files(hf_repo, token=hf_token)
+                    gguf_files = [f for f in files if f.endswith(".gguf")]
+                    target = gguf_files[0] if gguf_files else "radassist.gguf"
+                except Exception:
+                    target = "radassist.gguf"
+
+                logger.info(f"Downloading {target} from {hf_repo}...")
                 path = hf_hub_download(
                     repo_id=hf_repo,
-                    filename="radassist.gguf",
+                    filename=target,
                     token=hf_token,
                     cache_dir=str(Path.home() / ".cache" / "radassist"),
                 )
+                logger.info(f"Model downloaded to: {path}")
                 return Path(path)
             except Exception as e:
                 logger.warning(f"Failed to download model from HF: {e}")
-
-        # 4. Search for any .gguf file in model/ directory
-        model_dir = Path("model")
-        if model_dir.exists():
-            gguf_files = list(model_dir.glob("*.gguf"))
-            if gguf_files:
-                return gguf_files[0]
 
         return None
 

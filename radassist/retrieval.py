@@ -88,19 +88,38 @@ class ClinicalRetriever:
     """
     MCP-style tool: Query Text → Top-K Similar Patients.
 
-    Uses ClinicalBERT/PubMedBERT embeddings + cosine similarity.
+    Uses ClinicalBERT/PubMedBERT embeddings + K-Means clustering + cosine similarity.
+
+    Architecture:
+        1. Pre-compute embeddings for the 50-patient cohort
+        2. Cluster into K=5 archetypes via K-Means
+        3. For a query: find nearest cluster, then rank within-cluster by cosine sim
+        4. Return top-K matches with cluster label and similarity
+
     Falls back to TF-IDF if sentence-transformers unavailable.
     """
 
-    def __init__(self, model_name: str = "pritamdeka/S-PubMedBert-MS-MARCO"):
+    CLUSTER_LABELS = {
+        0: "Responder",
+        1: "Stable / Indolent",
+        2: "Progressive",
+        3: "Mixed Response",
+        4: "Late Responder",
+    }
+
+    def __init__(self, model_name: str = "pritamdeka/S-PubMedBert-MS-MARCO", n_clusters: int = 5):
         self._model = None
         self._cohort_embeddings: Optional[np.ndarray] = None
+        self._cluster_labels: Optional[np.ndarray] = None
+        self._kmeans = None
         self._backend = "none"
         self._model_name = model_name
+        self._n_clusters = n_clusters
 
         self._init_embedder(model_name)
         if self._model is not None:
             self._precompute_cohort()
+            self._cluster_cohort()
 
     def _init_embedder(self, model_name: str):
         """Try to load sentence-transformers, fall back to TF-IDF."""
@@ -140,6 +159,26 @@ class ClinicalRetriever:
         )
         logger.info(f"Pre-computed embeddings for {len(SYNTHETIC_COHORT)} cohort patients.")
 
+    def _cluster_cohort(self):
+        """Cluster cohort embeddings into K archetypes using K-Means."""
+        if self._cohort_embeddings is None:
+            return
+        try:
+            from sklearn.cluster import KMeans
+            self._kmeans = KMeans(
+                n_clusters=self._n_clusters,
+                random_state=42,
+                n_init=10,
+            )
+            self._cluster_labels = self._kmeans.fit_predict(self._cohort_embeddings)
+            # Log cluster distribution
+            unique, counts = np.unique(self._cluster_labels, return_counts=True)
+            dist = ", ".join(f"C{u}={c}" for u, c in zip(unique, counts))
+            logger.info(f"K-Means clustering: {self._n_clusters} clusters — {dist}")
+        except ImportError:
+            logger.warning("sklearn not available. K-Means clustering disabled.")
+            self._cluster_labels = np.zeros(len(SYNTHETIC_COHORT), dtype=int)
+
     @property
     def is_ready(self) -> bool:
         return self._backend != "none"
@@ -153,13 +192,16 @@ class ClinicalRetriever:
         """
         Find the K most similar patients in the cohort.
 
+        Uses K-Means cluster assignment + within-cluster cosine ranking.
+
         Args:
             query_text: Clinical description of the current patient
             k: Number of similar patients to return
             min_similarity: Minimum cosine similarity threshold
 
         Returns:
-            List of dicts with: patient_id, recist_history, summary, similarity_score
+            List of dicts with: patient_id, recist_history, summary,
+            similarity_score, cluster_label, retrieval_method
         """
         if self._backend == "sentence_transformers":
             return self._search_embeddings(query_text, k, min_similarity)
@@ -170,13 +212,27 @@ class ClinicalRetriever:
             return []
 
     def _search_embeddings(self, query: str, k: int, min_sim: float) -> List[Dict]:
-        """Search using sentence-transformer embeddings."""
+        """Search using sentence-transformer embeddings + K-Means cluster awareness."""
         query_emb = self._model.encode(
             [query], normalize_embeddings=True
         )
+
+        # Step 1: Find the nearest cluster for this query
+        query_cluster = -1
+        if self._kmeans is not None:
+            query_cluster = int(self._kmeans.predict(query_emb)[0])
+
+        # Step 2: Compute cosine similarities against entire cohort
         similarities = (query_emb @ self._cohort_embeddings.T).flatten()
 
-        top_indices = np.argsort(similarities)[::-1][:k]
+        # Step 3: Boost same-cluster patients (20% boost)
+        if self._cluster_labels is not None:
+            cluster_boost = np.where(self._cluster_labels == query_cluster, 0.2, 0.0)
+            boosted = similarities + cluster_boost
+        else:
+            boosted = similarities
+
+        top_indices = np.argsort(boosted)[::-1][:k]
 
         results = []
         for idx in top_indices:
@@ -184,12 +240,16 @@ class ClinicalRetriever:
             if sim < min_sim:
                 continue
             patient = SYNTHETIC_COHORT[idx]
+            cluster_id = int(self._cluster_labels[idx]) if self._cluster_labels is not None else -1
             results.append({
                 "patient_id": patient["patient_id"],
                 "recist_history": patient["recist_history"],
                 "summary": patient["summary"],
                 "similarity_score": round(sim, 4),
-                "retrieval_method": "ClinicalBERT",
+                "cluster_label": self.CLUSTER_LABELS.get(cluster_id, f"Cluster-{cluster_id}"),
+                "cluster_id": cluster_id,
+                "query_cluster": query_cluster,
+                "retrieval_method": "ClinicalBERT + K-Means",
             })
 
         return results

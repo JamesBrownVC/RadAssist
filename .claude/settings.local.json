@@ -8,7 +8,13 @@
       "Bash(pip install pytest python-dotenv)",
       "Bash(\"C:/Users/david/AppData/Local/Programs/Python/Python311/python.exe\" -m pip install pytest python-dotenv)",
       "Bash(conda run -n myenv python -m pytest tests/ -v)",
-      "Bash(\"C:/Users/david/Downloads/James/VS/Anaconda/envs/myenv/python.exe\" -m pytest tests/ -v)"
+      "Bash(\"C:/Users/david/Downloads/James/VS/Anaconda/envs/myenv/python.exe\" -m pytest tests/ -v)",
+      "Bash(curl:*)",
+      "Bash(start:*)",
+      "Bash(netstat:*)",
+      "Bash(taskkill:*)",
+      "Bash(powershell -Command \"Stop-Process -Id 40168 -Force\")",
+      "Bash(node server.js:*)"
     ]
   }
 }
